@@ -47,7 +47,11 @@ window.__ModuleLoader__.load({
 				"capsule.titleJump": "点击跳转对应会话",
 				"capsule.titleSingleConfirm": "点击跳转等待确认的会话",
 				"capsule.titleUnread": " 条未读，点击展开",
+				"capsule.todayRunsPrefix": " · 今日 ",
+				"capsule.todayRunsSuffix": " 次",
 				"capsule.unreadSuffix": " 条未读",
+				"capsule.unreadTag": "未读",
+				"common.closeParen": "）",
 				"common.colon": "：",
 				"common.listSep": "、",
 				"common.openParen": "（",
@@ -64,16 +68,28 @@ window.__ModuleLoader__.load({
 				"end.interrupted": "中断",
 				"end.maxTokens": "达输出上限",
 				"end.unknown": "结果未知",
+				"error.model": "模型/参数",
+				"error.network": "网络/连接",
 				"error.noSlots": "[dsh-task-capsule] 宿主未提供 slots 服务（版本不兼容？）——胶囊与通知不可用，仅设置页保留",
+				"error.other": "其他错误",
+				"error.quota": "配额/限流",
+				"error.timeout": "超时",
 				"ledger.chipConfirm": "等确认 ",
 				"ledger.chipFail": "失败 ",
 				"ledger.chipInterrupted": "中断 ",
+				"ledger.chipWait": "等人 ",
 				"ledger.collapse": "▾ 收起",
 				"ledger.copied": "已复制",
 				"ledger.copy": "复制摘要",
+				"ledger.corruption": "账本检测到损坏：",
+				"ledger.corruptionHint": "在插件目录运行 node scripts/repair-ledger.mjs 可备份并修复（先加 --dry-run 可只体检）。整卷损坏时当前已进入只读降级，不会覆盖坏文件。",
 				"ledger.daySuffix": "日",
+				"ledger.detailPendingWait": "未决等待 ",
+				"ledger.detailQuestionWait": "选项等待 ",
+				"ledger.detailRunTurns": "本次轮次 ",
+				"ledger.detailWorkspace": "项目：",
 				"ledger.emptyToday": "今天还没有记录",
-				"ledger.emptyTodaySummary": "今天还没有完成任务。",
+				"ledger.emptyTodaySummary": "今天还没有完成运行。",
 				"ledger.end": "结束：",
 				"ledger.expand": "▸ 展开",
 				"ledger.loadMore": "加载更多（还有 ",
@@ -83,7 +99,11 @@ window.__ModuleLoader__.load({
 				"ledger.monthSuffix": "月",
 				"ledger.nextDay": "往后一天",
 				"ledger.noRecords": "还没有记录。",
+				"ledger.onlyFail": "只看没跑成",
 				"ledger.prevDay": "往前一天",
+				"ledger.range30": "近30天",
+				"ledger.range7": "近7天",
+				"ledger.rangeToday": "今天",
 				"ledger.readFailed": "读取失败：",
 				"ledger.reading": "读取中…",
 				"ledger.recoveredTag": "（中断恢复）",
@@ -94,6 +114,8 @@ window.__ModuleLoader__.load({
 				"ledger.rowStepsDot": " 步 · ",
 				"ledger.rowTools": " 次工具",
 				"ledger.rowToolsLong": " 次工具调用",
+				"ledger.searchPlaceholder": "搜索标题 / 会话 / 模型…",
+				"ledger.sessionsSuffix": " 个会话",
 				"ledger.start": "开始 ",
 				"ledger.startEnd": " → 结束 ",
 				"ledger.summaryApprovalWait": "等你确认 ",
@@ -102,10 +124,13 @@ window.__ModuleLoader__.load({
 				"ledger.summaryPrefix": "今天 ",
 				"ledger.summaryRecoveredClose": " 个重启恢复）",
 				"ledger.summaryRecoveredOpen": "（含 ",
+				"ledger.summaryRunsSuffix": " 次运行",
 				"ledger.summaryTasks": " 个任务",
 				"ledger.summaryTotal": "共 ",
 				"ledger.title": "任务账本",
 				"ledger.today": "今天",
+				"ledger.workspaceAll": "全部项目",
+				"ledger.workspaceNone": "未记录项目",
 				"ledger.yesterday": "昨天",
 				"notify.askBodySuffix": " 组选项在等你拍板",
 				"notify.askTitle": "❓ dsh 等你选择",
@@ -124,6 +149,8 @@ window.__ModuleLoader__.load({
 				"phase.write": "输出中",
 				"pop.activeHead": "进行中任务 · 点击跳转",
 				"pop.recentHead": "最近完成 · 点击跳转",
+				"settings.allowRemote": "允许远程 Web 访问插件接口",
+				"settings.allowRemoteDesc": "默认只认本机回环。开启后允许同源（Origin 与 Host 一致）的局域网 / Tailscale / 手机页面使用胶囊与通知；请确保访问入口有登录保护",
 				"settings.cardDuration": "卡片停留时长",
 				"settings.duration15s": "15 秒",
 				"settings.duration30s": "30 秒",
@@ -132,8 +159,15 @@ window.__ModuleLoader__.load({
 				"settings.durationPersistent": "常驻直到手动关闭",
 				"settings.foreground": "前台时也推系统通知",
 				"settings.foregroundDesc": "默认仅页面在后台时推送；开启后任务结束/等待确认时不分前后台都推",
-				"settings.intro1": "会话 header 任务胶囊、完成/出错/等待时的提醒卡、按天记账的任务账本。",
+				"settings.hideAutomated": "下拉折叠自动消息会话",
+				"settings.hideAutomatedDesc": "隐藏 “Agent lead sent a message” 这类子代理/自动会话；账本与统计仍保留原始记录",
+				"settings.intro1": "会话 header 任务胶囊、完成/出错/等待时的提醒卡、按会话汇总的任务账本。",
 				"settings.intro2": "提醒只在你不在窗口前时发出；token 统计交给 DSH 自带会话统计条。",
+				"settings.ledgerLarge": "长期：20,000 条 / 32 MB",
+				"settings.ledgerMedium": "标准：5,000 条 / 8 MB",
+				"settings.ledgerPreset": "账本保留规模",
+				"settings.ledgerRetentionDesc": "当前代 + 两代轮转，各自受上限约束；到上限整代搬迁，不截断单条记录",
+				"settings.ledgerSmall": "轻量：1,000 条 / 2 MB",
 				"settings.loading": "正在读取通知配置…",
 				"settings.mainWindowOnly": "完成卡只弹主窗口",
 				"settings.mainWindowOnlyDesc": "多窗口时，完成/出错的页内卡片只由主窗口弹出（待确认、待选择不受影响）",
@@ -160,16 +194,34 @@ window.__ModuleLoader__.load({
 				"settings.presetStandardDesc": "离开窗口时提醒一次；正看着屏幕时不打扰。",
 				"settings.presetWatch": "看护",
 				"settings.presetWatchDesc": "全部提醒，系统通知常开，卡片常驻到手动关闭。",
+				"settings.sectionChannels": "外部推送（webhook）",
+				"settings.sectionData": "账本与数据",
 				"settings.sectionHow": "怎么提醒",
 				"settings.sectionIntensity": "提醒强度",
 				"settings.sectionWhat": "提醒什么",
+				"settings.showReplyPreview": "完成卡显示回复首行",
+				"settings.showReplyPreviewDesc": "默认关闭；仅开启时才把助手回复第一行写入账本，并用于完成通知卡/系统通知/推送（最长 120 字）",
 				"settings.sound": "提示音",
 				"settings.soundChime": "chime（双音）",
-				"settings.soundDesc": "WebAudio 合成，无音频文件；等待确认与选项固定单音",
+				"settings.soundDesc": "WebAudio 合成，无音频文件；等待批准与等待选项已用不同音色",
 				"settings.soundDing": "ding（单音）",
 				"settings.soundEffect": "完成提示音音效",
 				"settings.systemNotify": "浏览器系统通知",
 				"settings.systemNotifyDesc": "Electron 客户端内为系统级通知（macOS 通知中心 / Windows Toast）",
+				"settings.webhookAuto": "自动识别",
+				"settings.webhookDing": "钉钉机器人",
+				"settings.webhookEnabled": "启用宿主侧 webhook",
+				"settings.webhookEnabledDesc": "页面关闭但 DSH 宿主仍在运行时，把完成/出错/等待批准/等待选择推送到钉钉、飞书或 ntfy",
+				"settings.webhookFail": "测试失败：",
+				"settings.webhookFeishu": "飞书机器人",
+				"settings.webhookGeneric": "通用 JSON",
+				"settings.webhookHint": "URL 可能自带 token，只保存在本机配置里，不写日志",
+				"settings.webhookNtfy": "ntfy",
+				"settings.webhookOk": "测试消息已提交，请看接收端",
+				"settings.webhookTest": "发送测试",
+				"settings.webhookType": "Webhook 类型",
+				"settings.webhookUrl": "Webhook URL",
+				"settings.webhookUrlPh": "https://oapi.dingtalk.com/robot/send?access_token=…",
 				"slot.capsuleLabel": "dsh-task-capsule 任务胶囊",
 				"slot.overlayLabel": "dsh-task-capsule 通知卡栈",
 				"slot.settingsLabel": "任务胶囊",
@@ -205,7 +257,11 @@ window.__ModuleLoader__.load({
 				"capsule.titleJump": "Click to open the session",
 				"capsule.titleSingleConfirm": "Click to open the session waiting for approval",
 				"capsule.titleUnread": " unread, click to expand",
+				"capsule.todayRunsPrefix": " · today ",
+				"capsule.todayRunsSuffix": "",
 				"capsule.unreadSuffix": " unread",
+				"capsule.unreadTag": "unread",
+				"common.closeParen": ")",
 				"common.colon": ": ",
 				"common.listSep": ", ",
 				"common.openParen": " (",
@@ -222,16 +278,28 @@ window.__ModuleLoader__.load({
 				"end.interrupted": "Interrupted",
 				"end.maxTokens": "Hit output limit",
 				"end.unknown": "Unknown result",
+				"error.model": "Model/params",
+				"error.network": "Network/connection",
 				"error.noSlots": "[dsh-task-capsule] the host does not provide the slots service (incompatible version?) — capsule and notifications are unavailable, only the settings page stays active",
+				"error.other": "Other",
+				"error.quota": "Quota/rate limit",
+				"error.timeout": "Timeout",
 				"ledger.chipConfirm": "Awaiting ",
 				"ledger.chipFail": "Failed: ",
 				"ledger.chipInterrupted": "Interrupted: ",
+				"ledger.chipWait": "Waiting ",
 				"ledger.collapse": "▾ Collapse",
 				"ledger.copied": "Copied",
 				"ledger.copy": "Copy summary",
+				"ledger.corruption": "Ledger corruption detected: ",
+				"ledger.corruptionHint": "Run node scripts/repair-ledger.mjs in the plugin directory to back up and repair (add --dry-run to inspect first). A wholly corrupt ledger is read-only and will not be overwritten.",
 				"ledger.daySuffix": "",
+				"ledger.detailPendingWait": "Unresolved wait ",
+				"ledger.detailQuestionWait": "Choice wait ",
+				"ledger.detailRunTurns": "Run turns ",
+				"ledger.detailWorkspace": "Project: ",
 				"ledger.emptyToday": "No records today yet",
-				"ledger.emptyTodaySummary": "No tasks have finished today yet.",
+				"ledger.emptyTodaySummary": "No runs have finished today yet.",
 				"ledger.end": "End: ",
 				"ledger.expand": "▸ Expand",
 				"ledger.loadMore": "Load more (",
@@ -241,7 +309,11 @@ window.__ModuleLoader__.load({
 				"ledger.monthSuffix": "/",
 				"ledger.nextDay": "Next day",
 				"ledger.noRecords": " no records yet.",
+				"ledger.onlyFail": "Failures only",
 				"ledger.prevDay": "Previous day",
+				"ledger.range30": "30 days",
+				"ledger.range7": "7 days",
+				"ledger.rangeToday": "Today",
 				"ledger.readFailed": "Failed to read: ",
 				"ledger.reading": "Reading…",
 				"ledger.recoveredTag": " (recovered)",
@@ -252,6 +324,8 @@ window.__ModuleLoader__.load({
 				"ledger.rowStepsDot": " steps · ",
 				"ledger.rowTools": " tool calls",
 				"ledger.rowToolsLong": " tool calls",
+				"ledger.searchPlaceholder": "Search title / session / model…",
+				"ledger.sessionsSuffix": " sessions",
 				"ledger.start": "Start ",
 				"ledger.startEnd": " → End ",
 				"ledger.summaryApprovalWait": "waiting on you ",
@@ -260,10 +334,13 @@ window.__ModuleLoader__.load({
 				"ledger.summaryPrefix": "Today: ",
 				"ledger.summaryRecoveredClose": " recovered after restart)",
 				"ledger.summaryRecoveredOpen": " (incl. ",
+				"ledger.summaryRunsSuffix": " runs",
 				"ledger.summaryTasks": " tasks",
 				"ledger.summaryTotal": "Total: ",
 				"ledger.title": "Task ledger",
 				"ledger.today": "Today",
+				"ledger.workspaceAll": "All projects",
+				"ledger.workspaceNone": "No project recorded",
 				"ledger.yesterday": "Yesterday",
 				"notify.askBodySuffix": " option groups waiting for you",
 				"notify.askTitle": "❓ dsh is waiting for your choice",
@@ -282,6 +359,8 @@ window.__ModuleLoader__.load({
 				"phase.write": "Writing",
 				"pop.activeHead": "Running tasks · click to open",
 				"pop.recentHead": "Recently finished · click to open",
+				"settings.allowRemote": "Allow remote web access to plugin routes",
+				"settings.allowRemoteDesc": "Loopback only by default. When on, same-origin LAN / Tailscale / mobile pages may use the capsule and alerts; keep the entry point protected by login",
 				"settings.cardDuration": "Card duration",
 				"settings.duration15s": "15 s",
 				"settings.duration30s": "30 s",
@@ -290,8 +369,15 @@ window.__ModuleLoader__.load({
 				"settings.durationPersistent": "Stays until closed",
 				"settings.foreground": "Notify in the foreground too",
 				"settings.foregroundDesc": "By default only while the page is in the background; when on, it also notifies while you are watching",
-				"settings.intro1": "A task capsule in the session header, alert cards on completion/error/waiting, and a daily task ledger.",
+				"settings.hideAutomated": "Collapse automated-message sessions",
+				"settings.hideAutomatedDesc": "Hide subagent/automation sessions titled “Agent lead sent a message”; the ledger keeps the raw records",
+				"settings.intro1": "A task capsule in the session header, alert cards on completion/error/waiting, and a session-grouped task ledger.",
 				"settings.intro2": "Alerts only fire while you are away from the window; token counting stays with the DSH stats bar.",
+				"settings.ledgerLarge": "Long-term: 20,000 records / 32 MB",
+				"settings.ledgerMedium": "Standard: 5,000 records / 8 MB",
+				"settings.ledgerPreset": "Ledger retention",
+				"settings.ledgerRetentionDesc": "Current generation + two rotated generations, each capped; a full generation is rotated whole, never truncated mid-record",
+				"settings.ledgerSmall": "Light: 1,000 records / 2 MB",
 				"settings.loading": "Reading notification settings…",
 				"settings.mainWindowOnly": "Completion card in the main window only",
 				"settings.mainWindowOnlyDesc": "With several windows, the completion/error card is only shown by the main window (approvals and choices are unaffected)",
@@ -318,16 +404,34 @@ window.__ModuleLoader__.load({
 				"settings.presetStandardDesc": "Alert once when you leave the window; stay quiet while you are watching.",
 				"settings.presetWatch": "Watchful",
 				"settings.presetWatchDesc": "Alert on everything, keep system notifications on, and leave cards open until closed.",
+				"settings.sectionChannels": "External push (webhook)",
+				"settings.sectionData": "Ledger & data",
 				"settings.sectionHow": "How to alert",
 				"settings.sectionIntensity": "Alert level",
 				"settings.sectionWhat": "What to alert",
+				"settings.showReplyPreview": "Show first line of reply in completion card",
+				"settings.showReplyPreviewDesc": "Off by default; only when enabled, the first line of the assistant reply (max 120 chars) is saved to the ledger and used in completion cards/system notifications/webhooks",
 				"settings.sound": "Sound",
 				"settings.soundChime": "chime (two tones)",
-				"settings.soundDesc": "Synthesised with WebAudio, no audio files; approvals and choices always use a single tone",
+				"settings.soundDesc": "Synthesised with WebAudio, no audio files; approval waits and choice waits now use different tones",
 				"settings.soundDing": "ding (one tone)",
 				"settings.soundEffect": "Completion sound",
 				"settings.systemNotify": "System notifications",
 				"settings.systemNotifyDesc": "Inside the Electron client these are system-level notifications (macOS Notification Center / Windows toast)",
+				"settings.webhookAuto": "Auto detect",
+				"settings.webhookDing": "DingTalk robot",
+				"settings.webhookEnabled": "Enable host-side webhook",
+				"settings.webhookEnabledDesc": "When the page is closed but the DSH host is still running, push completion/error/approval/choice events to DingTalk, Feishu or ntfy",
+				"settings.webhookFail": "Test failed: ",
+				"settings.webhookFeishu": "Feishu robot",
+				"settings.webhookGeneric": "Generic JSON",
+				"settings.webhookHint": "The URL may contain a token; it stays in local config and is never logged",
+				"settings.webhookNtfy": "ntfy",
+				"settings.webhookOk": "Test message submitted — check the receiver",
+				"settings.webhookTest": "Send test",
+				"settings.webhookType": "Webhook type",
+				"settings.webhookUrl": "Webhook URL",
+				"settings.webhookUrlPh": "https://oapi.dingtalk.com/robot/send?access_token=…",
 				"slot.capsuleLabel": "dsh-task-capsule · capsule",
 				"slot.overlayLabel": "dsh-task-capsule · toasts",
 				"slot.settingsLabel": "Task capsule",
@@ -463,6 +567,18 @@ window.__ModuleLoader__.load({
 			".pls-btn{flex:none;border:1px solid color-mix(in srgb,var(--pl-accent) 40%,transparent);background:color-mix(in srgb,var(--pl-accent) 8%,transparent);color:var(--pl-accent);border-radius:7px;padding:3px 10px;font-size:11px;cursor:pointer;font-family:inherit;}",
 			".pls-btn:hover{background:color-mix(in srgb,var(--pl-accent) 16%,transparent);}",
 			".pls-guide{font-size:11px;color:var(--pl-err);line-height:1.5;margin-top:2px;}",
+			".pln-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;}",
+			".pln-item{display:flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l1,#ddd);background:transparent;color:inherit;border-radius:8px;padding:4px 8px;font-family:inherit;font-size:12px;cursor:pointer;text-align:left;}",
+			".pln-item:hover{background:var(--dsw-alias-bg-layer-2,#f5f5f5);}",
+			".pln-item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+			".pln-item .m{flex:none;color:var(--dsw-alias-label-secondary,#666);}",
+			".pls-filterrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:2px 0 4px;}",
+			".pls-input{flex:1;min-width:120px;border:1px solid var(--dsw-alias-border-l1,#ddd);border-radius:7px;padding:4px 8px;font-family:inherit;font-size:12px;background:transparent;color:inherit;}",
+			".pls-chk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;}",
+			".pls-btn.on{border-color:var(--pl-accent);background:color-mix(in oklab,var(--pl-accent) 14%,transparent);}",
+			".pln-reply{margin-top:5px;padding:5px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-2,#f5f5f5);color:var(--dsw-alias-label-secondary,#555);font-size:12px;line-height:1.45;overflow-wrap:anywhere;}",
+			".pls-warnbox{border:1px solid color-mix(in oklab,var(--pl-warn) 45%,transparent);background:color-mix(in oklab,var(--pl-warn) 10%,transparent);border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-primary,#111);}",
+			".pls-webhook-row{display:flex;gap:6px;align-items:center;margin-top:6px;}",
 		].join("\n");
 
 		var cssTag = null;
@@ -555,6 +671,12 @@ window.__ModuleLoader__.load({
 		function endLabel(r) { return tr(END_KEYS[r] || "end.unknown"); }
 		// 只有明确的 completed 才算成功：空 endReason（会话被关闭/agent 销毁）曾被判成功，属假阳性
 		function isSuccessEnd(r) { return r === "completed"; }
+		var ERROR_CAT_KEYS = { quota: "error.quota", timeout: "error.timeout", network: "error.network", model: "error.model", other: "error.other" };
+		function errorCatLabel(c) { return c ? tr(ERROR_CAT_KEYS[c] || "error.other") : ""; }
+		function fmtHHMM(ms) {
+			var d = new Date(ms || 0);
+			return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+		}
 
 		function fmtClock(ms) {
 			var s = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -597,6 +719,17 @@ window.__ModuleLoader__.load({
 				if (kind === "error") {
 					blip(330, 0, 0.22, "sawtooth", 0.12);
 					blip(196, 0.18, 0.3, "sawtooth", 0.12);
+					return;
+				}
+				if (kind === "confirm") {
+					// 等待批准：低沉双音，和完成/选项区分开
+					blip(520, 0, 0.2, "triangle", 0.18);
+					blip(392, 0.18, 0.26, "triangle", 0.15);
+					return;
+				}
+				if (kind === "ask") {
+					// 等待选项：清亮单音
+					blip(1040, 0, 0.34, "triangle", 0.2);
 					return;
 				}
 				if (effect === "ding") {
@@ -679,6 +812,52 @@ window.__ModuleLoader__.load({
 		var capsuleStore = makeStore(function () { return rpc("dsh-task-capsule/notify", "status"); });
 		var runStore = capsuleStore;
 		var notifyStore = capsuleStore;
+
+		// 1.4：可选消费官方 0.3+ uiSession.sessionStatus（running/pending/unread 共享态）。
+		// 旧宿主没有这个服务时保持 null，全部回落到插件自有 tracker / lastReadAt。
+		var nativeStatusMap = null;
+		var nativeStatusReady = false;
+		var nativeStatusListeners = new Set();
+		function emitNativeStatus() {
+			for (var fn of nativeStatusListeners) { try { fn(); } catch (e) { /* 单个订阅者失败不影响其它 */ } }
+		}
+		function useNativeStatus() {
+			var st = react.useState(0);
+			var bump = st[1];
+			react.useEffect(function () {
+				var fn = function () { bump(function (n) { return n + 1; }); };
+				nativeStatusListeners.add(fn);
+				return function () { nativeStatusListeners.delete(fn); };
+			}, []);
+			return nativeStatusReady ? nativeStatusMap : null;
+		}
+		function attachNativeStatus(ctx) {
+			try {
+				if (!ctx || typeof ctx.inject !== "function") return;
+				ctx.inject(["uiSession", "uiSession.sessionStatus"], function (scope) {
+					var svc = null;
+					try { svc = scope.uiSession && scope.uiSession.sessionStatus; } catch (e) { svc = null; }
+					if (!svc || typeof svc.getSnapshot !== "function") return;
+					var publish = function () {
+						try { nativeStatusMap = svc.getSnapshot(); nativeStatusReady = true; } catch (e) { nativeStatusMap = null; nativeStatusReady = false; }
+						emitNativeStatus();
+					};
+					publish();
+					var unsub = typeof svc.subscribe === "function" ? svc.subscribe(publish) : null;
+					scope.effect(function () {
+						return function () {
+							if (unsub) { try { unsub(); } catch (e) { /* ignore */ } }
+							nativeStatusMap = null; nativeStatusReady = false; emitNativeStatus();
+						};
+					});
+				});
+			} catch (e) { console.warn("[dsh-task-capsule] native sessionStatus unavailable, using local unread:", e && e.message); }
+		}
+		function nativeUnreadCount(map) {
+			var n = 0;
+			try { map.forEach(function (s) { if (s && s.completionUnread) n++; }); } catch (e) { /* ignore */ }
+			return n;
+		}
 
 		// 去重集合放模块作用域：组件重挂载（切主题/布局变化）会丢 useRef 里的状态，
 		// 表现为同一批完成补弹一次或漏弹一次
@@ -775,7 +954,7 @@ window.__ModuleLoader__.load({
 		var lastSnapAt = 0;
 
 		// 任务列表条目（胶囊下拉与侧栏入口下拉共用）
-		function taskListNodes(active, recent, pick) {
+		function taskListNodes(active, recent, pick, nativeMap) {
 			// 待确认压在最前：胶囊写着"1 待确认"却要往下翻才找到，是这一步的失职
 			var items = active.length > 0
 				? active.slice().sort(function (a, b) {
@@ -787,22 +966,32 @@ window.__ModuleLoader__.load({
 				: recent;
 			return items.slice(0, 8).map(function (t) {
 				var isAct = active.length > 0;
+				var endReason = isAct ? "" : (t.lastEndReason != null ? t.lastEndReason : t.endReason);
+				var ok = isAct ? true : isSuccessEnd(endReason);
+				var meta = isAct ? phaseLabel(t.phase) + " " + fmtClock((t.elapsed || 0) + Math.max(0, Date.now() - (lastSnapAt || Date.now())))
+					: fmtHHMM(t.lastEndTime != null ? t.lastEndTime : t.endTime) + " · " + endLabel(endReason) + " " + fmtDur(t.lastDuration != null ? t.lastDuration : t.duration);
+				if (!isAct && t.todayRuns > 1) meta += tr("capsule.todayRunsPrefix") + t.todayRuns + tr("capsule.todayRunsSuffix");
+				var nat = (!isAct && nativeMap && typeof nativeMap.get === "function") ? nativeMap.get(t.sessionId) : null;
+				if (nat && nat.completionUnread) meta += " · " + tr("capsule.unreadTag");
+				var failedNat = !!(nat && nat.completionFailed);
 				return h("button", {
 					type: "button",
-					key: isAct ? t.sessionId : t.sessionId + ":" + t.endTime,
+					key: isAct ? t.sessionId : (t.lastRecordId || t.sessionId),
 					className: "plp-item",
 					role: "menuitem",
 					onClick: function () { pick(t.sessionId); },
 				},
-					h("span", { className: "dot", style: { background: isAct ? phaseColor(t.phase) : (isSuccessEnd(t.endReason) ? "var(--pl-ok)" : "var(--pl-err)") } }),
+					h("span", { className: "dot", style: { background: isAct ? phaseColor(t.phase) : (failedNat || !ok ? "var(--pl-err)" : (nat && nat.completionUnread ? "var(--pl-accent)" : "var(--pl-ok)")) } }),
 					h("span", { className: "t" }, t.title || tr("common.untitled")),
-					h("span", { className: "m" }, isAct ? phaseLabel(t.phase) + " " + fmtClock((t.elapsed || 0) + Math.max(0, Date.now() - (lastSnapAt || Date.now()))) : endLabel(t.endReason) + " " + fmtDur(t.duration)));
+					h("span", { className: "m" }, meta));
 			});
 		}
 
 		//#region 胶囊 + 列表浮层
 		function Capsule(props) {
 			var store = useStore(runStore);
+			var nativeMap = useNativeStatus();
+			var nativeAvailable = !!nativeMap;
 			var st = store.snap;
 			var popState = react.useState(false);
 			var popOpen = popState[0], setPopOpen = popState[1];
@@ -810,7 +999,8 @@ window.__ModuleLoader__.load({
 			var popRef = react.useRef(null);
 
 			var active = st && st.active ? st.active : [];
-			var recent = st && st.recent ? st.recent : [];
+			// 空闲下拉按会话聚合：同一会话多次运行只占一行（host 端已按 lastEndTime 排好）
+			var recent = st && st.recentSessions ? st.recentSessions : (st && st.recent ? st.recent : []);
 			var approvals = active.reduce(function (n, t) { return n + (Array.isArray(t.approvals) ? t.approvals.length : 0); }, 0);
 			var asks = active.reduce(function (n, t) { return n + (Array.isArray(t.questions) ? t.questions.length : 0); }, 0);
 			var waiting = approvals + asks;
@@ -860,7 +1050,7 @@ window.__ModuleLoader__.load({
 			} else {
 				// 空闲占位：头部位置稳定，明确「当前无任务」；点击仍可翻最近完成
 				cls += " plp-idle";
-				var unread = (st.stats && st.stats.unread) || 0;
+				var unread = nativeAvailable ? nativeUnreadCount(nativeMap) : ((st.stats && st.stats.unread) || 0);
 				txt = unread > 0 ? tr("capsule.idlePrefix") + unread + tr("capsule.unreadSuffix") : tr("capsule.idleNoTasks");
 				title = unread > 0 ? tr("capsule.idlePrefix") + unread + tr("capsule.titleUnread") : (recent.length > 0 ? tr("capsule.idleRecent") : tr("capsule.empty"));
 			}
@@ -869,7 +1059,8 @@ window.__ModuleLoader__.load({
 				if (active.length === 1) { openSession(active[0].sessionId); return; }
 				setPopOpen(function (v) {
 					var next = !v;
-					if (next) markAllRead(runStore); // 展开即已读
+					// 官方 sessionStatus 可用时未读是宿主共享的会话级状态，不能再“展开全部已读”；旧宿主沿用插件水位
+					if (next && !nativeAvailable) markAllRead(runStore);
 					return next;
 				});
 			}
@@ -891,7 +1082,7 @@ window.__ModuleLoader__.load({
 				popOpen ? h("div", { ref: popRef, className: "plp-pop", role: "menu" },
 					h("div", { className: "plp-pop-head" }, active.length > 0 ? tr("pop.activeHead") : tr("pop.recentHead")),
 					(active.length + recent.length) > 0
-						? taskListNodes(active, recent, function (sid) { setPopOpen(false); openSession(sid); })
+						? taskListNodes(active, recent, function (sid) { setPopOpen(false); openSession(sid); }, nativeMap)
 						: h("div", { className: "plp-pop-head" }, tr("capsule.empty"))) : null);
 		}
 		//#endregion
@@ -944,7 +1135,8 @@ window.__ModuleLoader__.load({
 						kind: ok ? "done" : "error",
 						ok: ok,
 						title: (ok ? tr("toast.donePrefix") : "❌ " + endLabel(r.endReason) + tr("common.colon")) + (r.title || tr("common.untitled")),
-						meta: fmtDur(r.duration) + (r.errorMessage ? " · " + truncate(r.errorMessage, 60) : ""),
+						meta: (r.errorCategory ? "[" + errorCatLabel(r.errorCategory) + "] " : "") + fmtDur(r.duration) + (r.errorMessage ? " · " + truncate(r.errorMessage, 60) : ""),
+						replyPreview: r.replyPreview || "",
 						sessionId: r.sessionId,
 						endReason: r.endReason,
 						duration: r.duration || 0,
@@ -964,6 +1156,7 @@ window.__ModuleLoader__.load({
 						title: "🔔 " + pending.length + tr("toast.finishedCount") + (badCount > 0 ? tr("common.openParen") + badCount + tr("toast.badSuffix") : tr("toast.allDone")),
 						meta: tr("toast.longest") + fmtDur(Math.max.apply(null, pending.map(function (x) { return x.duration || 0; }))) + tr("toast.detailsHint"),
 						sessionId: pending[0].sessionId,
+						items: pending.map(function (x) { return { id: x.id, title: x.title, meta: x.meta, sessionId: x.sessionId }; }),
 					});
 				} else if (pending.length === 1) {
 					added.push(pending[0]);
@@ -985,6 +1178,7 @@ window.__ModuleLoader__.load({
 								title: tr("ask.waitingTitle") + qHead + (q.optionCount > 0 ? tr("common.openParen") + q.optionCount + tr("ask.optionCount") : ""),
 								meta: truncate(q.text || "", 100),
 								sessionId: ta.sessionId,
+								resolveKey: qkey,
 							});
 						}
 					}
@@ -1002,10 +1196,26 @@ window.__ModuleLoader__.load({
 								title: tr("confirm.waitingTitle") + (a.toolName || tr("confirm.toolFallback")),
 								meta: truncate(a.reason || t.title || "", 80),
 								sessionId: t.sessionId,
+								resolveKey: akey,
 							});
 						}
 					}
 				}
+
+				// 已被回答的审批/选项：撤回对应提示卡，别让旧卡继续挂着
+				var liveWait = new Set();
+				var totalWaiting = 0;
+				for (var tw of (st.active || [])) {
+					for (var aw of (tw.approvals || [])) { liveWait.add(tw.sessionId + ":" + aw.id); totalWaiting++; }
+					for (var qw of (tw.questions || [])) { liveWait.add(tw.sessionId + ":" + qw.id); totalWaiting++; }
+				}
+				setToasts(function (prev) { return prev.filter(function (x) { return !x.resolveKey || liveWait.has(x.resolveKey); }).slice(-5); });
+				try {
+					if (typeof navigator !== "undefined" && typeof navigator.setAppBadge === "function") {
+						if (totalWaiting > 0) navigator.setAppBadge(totalWaiting).catch(function () {});
+						else if (typeof navigator.clearAppBadge === "function") navigator.clearAppBadge().catch(function () {});
+					}
+				} catch (e) { /* Badging API 不可用时忽略 */ }
 
 				if (added.length > 0) {
 					setToasts(function (prev) { return prev.concat(added).slice(-5); });
@@ -1021,7 +1231,8 @@ window.__ModuleLoader__.load({
 					}
 					// 每次刷新最多响一次，且只有 leader 窗口发声：多任务结不叠音、多窗口不重响
 					if (leader && cfg.soundNotify !== false) {
-						if (confirmCount + askCount > 0) playSound("ding", "ok");
+						if (confirmCount > 0) playSound("ding", "confirm");
+						else if (askCount > 0) playSound("ding", "ask");
 						else playSound(cfg.soundEffect, pending.length > 0 && !pending[0].ok ? "error" : "ok");
 					}
 					if (leader && cfg.systemNotify && (cfg.systemNotifyAlways || !watching)) {
@@ -1058,6 +1269,15 @@ window.__ModuleLoader__.load({
 				},
 					h("div", { className: "pln-title" }, t.title),
 					h("div", { className: "pln-meta" }, t.meta),
+					t.replyPreview ? h("div", { className: "pln-reply" }, "“" + t.replyPreview + "”") : null,
+					(t.items && t.items.length > 1) ? h("div", { className: "pln-list" }, t.items.slice(0, 6).map(function (it) {
+						return h("button", {
+							type: "button", key: it.id, className: "pln-item",
+							onClick: function () { dismiss(t.id); openSession(it.sessionId); },
+						}, h("span", { className: "dot", style: { background: it.id.indexOf("batch:") < 0 ? "var(--pl-ok)" : "var(--pl-accent)" } }),
+							h("span", { className: "t" }, it.title),
+							h("span", { className: "m" }, it.meta || ""));
+					})) : null,
 					h("div", { className: "pln-foot" },
 						h("button", {
 							type: "button",
@@ -1134,6 +1354,14 @@ window.__ModuleLoader__.load({
 				return (typeof window !== "undefined" && "Notification" in window) ? Notification.permission : "unsupported";
 			});
 			var perm = permState[0], setPerm = permState[1];
+			var whState = react.useState("");
+			var whMsg = whState[0], setWhMsg = whState[1];
+			function testWebhook() {
+				setWhMsg(tr("settings.webhookTest") + "…");
+				rpc("dsh-task-capsule/notify", "webhook-test", {}).then(function (r) {
+					setWhMsg(r && r.ok ? tr("settings.webhookOk") : tr("settings.webhookFail") + ((r && (r.error || r.reason)) || "unknown"));
+				}).catch(function (e) { setWhMsg(tr("settings.webhookFail") + ((e && e.message) || String(e))); });
+			}
 			function refreshPerm() {
 				if (typeof window !== "undefined" && "Notification" in window) setPerm(Notification.permission);
 			}
@@ -1181,6 +1409,11 @@ window.__ModuleLoader__.load({
 						label: tr("settings.notifyAsk"), desc: tr("settings.notifyAskDesc"),
 						on: cfg.notifyOnAsk !== false,
 						onToggle: function () { patch({ notifyOnAsk: cfg.notifyOnAsk === false }); },
+					}),
+					h(SwitchRow, {
+						label: tr("settings.showReplyPreview"), desc: tr("settings.showReplyPreviewDesc"),
+						on: cfg.showReplyPreview === true,
+						onToggle: function () { patch({ showReplyPreview: !(cfg.showReplyPreview === true) }); },
 					})),
 				h("div", { className: "pls-card" },
 					h("div", { className: "pls-h" }, tr("settings.sectionHow")),
@@ -1222,6 +1455,11 @@ window.__ModuleLoader__.load({
 						on: cfg.leaderOnlyCards === true,
 						onToggle: function () { patch({ leaderOnlyCards: !(cfg.leaderOnlyCards === true) }); },
 					}),
+					h(SwitchRow, {
+						label: tr("settings.allowRemote"), desc: tr("settings.allowRemoteDesc"),
+						on: cfg.allowRemoteAccess === true,
+						onToggle: function () { patch({ allowRemoteAccess: !(cfg.allowRemoteAccess === true) }); },
+					}),
 					h("div", { className: "pls-row" },
 						h("div", { className: "pls-label" }, h("div", null, tr("settings.cardDuration"))),
 						h("select", {
@@ -1235,6 +1473,58 @@ window.__ModuleLoader__.load({
 							h("option", { value: "15000" }, tr("settings.duration15s")),
 							h("option", { value: "30000" }, tr("settings.duration30s")),
 							h("option", { value: "0" }, tr("settings.durationPersistent"))))),
+				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionChannels")),
+					h(SwitchRow, {
+						label: tr("settings.webhookEnabled"), desc: tr("settings.webhookEnabledDesc"),
+						on: cfg.webhookEnabled === true,
+						onToggle: function () { patch({ webhookEnabled: !(cfg.webhookEnabled === true) }); },
+					}),
+					cfg.webhookEnabled === true ? h("div", null,
+						h("div", { className: "pls-row" },
+							h("div", { className: "pls-label" }, h("div", null, tr("settings.webhookType"))),
+							h("select", {
+								className: "pls-sel", "aria-label": tr("settings.webhookType"), value: cfg.webhookType || "auto",
+								onChange: function (e) { patch({ webhookType: e.target.value }); },
+							},
+								h("option", { value: "auto" }, tr("settings.webhookAuto")),
+								h("option", { value: "dingtalk" }, tr("settings.webhookDing")),
+								h("option", { value: "feishu" }, tr("settings.webhookFeishu")),
+								h("option", { value: "ntfy" }, tr("settings.webhookNtfy")),
+								h("option", { value: "generic" }, tr("settings.webhookGeneric")))),
+						h("div", { className: "pls-webhook-row" },
+							h("input", {
+								className: "pls-input", type: "url", placeholder: tr("settings.webhookUrlPh"), defaultValue: cfg.webhookUrl || "",
+								"aria-label": tr("settings.webhookUrl"),
+								onBlur: function (e) { patch({ webhookUrl: e.target.value.trim() }); },
+							}),
+							h("button", { type: "button", className: "pls-btn", onClick: testWebhook }, tr("settings.webhookTest"))),
+						h("div", { className: "pls-desc" }, tr("settings.webhookHint")),
+						whMsg ? h("div", { className: "pls-desc" }, whMsg) : null) : null),
+				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionData")),
+					h(SwitchRow, {
+						label: tr("settings.hideAutomated"), desc: tr("settings.hideAutomatedDesc"),
+						on: cfg.hideAutomatedSessions !== false,
+						onToggle: function () { patch({ hideAutomatedSessions: !(cfg.hideAutomatedSessions !== false) }); },
+					}),
+					h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.ledgerPreset")), h("div", { className: "pls-desc" }, tr("settings.ledgerRetentionDesc"))),
+						h("select", {
+							className: "pls-sel",
+							"aria-label": tr("settings.ledgerPreset"),
+							value: String(cfg.ledgerMaxRecords || 5000) + ":" + String(cfg.ledgerMaxBytes || 8388608),
+							onChange: function (e) {
+								var p = String(e.target.value).split(":");
+								patch({ ledgerMaxRecords: Number(p[0]), ledgerMaxBytes: Number(p[1]) });
+							},
+						},
+							h("option", { value: "1000:2097152" }, tr("settings.ledgerSmall")),
+							h("option", { value: "5000:8388608" }, tr("settings.ledgerMedium")),
+							h("option", { value: "20000:33554432" }, tr("settings.ledgerLarge")))),
+				),
+				(store.snap && store.snap.stats && store.snap.stats.corruption && store.snap.stats.corruption.length > 0) ? h("div", { className: "pls-warnbox" },
+					tr("ledger.corruption") + store.snap.stats.corruption.map(function (c) { return c.file + "（" + c.reason + "）"; }).join(tr("common.listSep")) + " " + tr("ledger.corruptionHint")) : null,
 				h(LedgerPanel, null));
 		}
 		// 账本面板：今日汇总 + 最近记录 + 详情 + 复制摘要，挂在设置区里（不新开页面，守住一寸地）
@@ -1258,18 +1548,24 @@ window.__ModuleLoader__.load({
 		}
 
 		function ledgerCsv(records) {
-			var head = "endedAt,title,endReason,durationMs,steps,toolCalls,approvalCount,approvalWaitMs,models,recovered,sessionId";
+			var head = "endedAt,title,endReason,errorCategory,durationMs,runTurns,steps,toolCalls,approvalCount,approvalWaitMs,pendingApprovalWaitMs,questionCount,questionWaitMs,questionPendingWaitMs,models,recovered,sessionId";
 			var rows = [head];
 			for (var r of records) {
 				var line = [
 					new Date(r.endTime || 0).toISOString(),
 					r.title || "",
 					r.endReason || "",
+					r.errorCategory || "",
 					r.duration || 0,
+					r.runTurns == null ? "" : r.runTurns,
 					r.steps || 0,
 					r.toolCalls || 0,
 					r.approvalCount || 0,
 					r.approvalWaitMs || 0,
+					r.pendingApprovalWaitMs || 0,
+					r.questionCount || 0,
+					r.questionWaitMs || 0,
+					r.questionPendingWaitMs || 0,
 					(r.models || []).join("|"),
 					r.recovered ? "true" : "false",
 					r.sessionId || "",
@@ -1279,7 +1575,6 @@ window.__ModuleLoader__.load({
 					return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 				}).join(","));
 			}
-			// BOM：让 Excel 认出 UTF-8 的中文
 			return "\uFEFF" + rows.join("\r\n");
 		}
 
@@ -1291,9 +1586,15 @@ window.__ModuleLoader__.load({
 
 		function summarizeLine(s) {
 			if (!s || !s.count) return tr("ledger.emptyTodaySummary");
-			var parts = [tr("ledger.summaryPrefix") + s.count + tr("ledger.summaryTasks"), tr("ledger.summaryTotal") + fmtDur(s.durationMs)];
-			if (s.approvalWaitMs > 0) parts.push(tr("ledger.summaryApprovalWait") + fmtDur(s.approvalWaitMs));
-			if (s.failures > 0) parts.push(s.failures + tr("ledger.summaryFailed"));
+			var parts = [tr("ledger.summaryPrefix") + s.count + tr("ledger.summaryRunsSuffix")];
+			if (s.sessions) parts.push(s.sessions + tr("ledger.sessionsSuffix"));
+			parts.push(tr("ledger.summaryTotal") + fmtDur(s.durationMs));
+			if (s.waitMs > 0) parts.push(tr("ledger.summaryApprovalWait") + fmtDur(s.waitMs));
+			if (s.failures > 0) {
+				var cats = [];
+				for (var c in (s.errorsByCategory || {})) if (s.errorsByCategory[c] > 0) cats.push(errorCatLabel(c) + " " + s.errorsByCategory[c]);
+				parts.push(s.failures + tr("ledger.summaryFailed") + (cats.length ? tr("common.openParen") + cats.join(tr("common.listSep")) + tr("common.closeParen") : ""));
+			}
 			if (s.interrupted > 0) parts.push(s.interrupted + tr("ledger.summaryInterrupted") + (s.recovered > 0 ? tr("ledger.summaryRecoveredOpen") + s.recovered + tr("ledger.summaryRecoveredClose") : ""));
 			return parts.join(" · ");
 		}
@@ -1301,7 +1602,7 @@ window.__ModuleLoader__.load({
 		function LedgerPanel() {
 			var openState = react.useState(false);
 			var open = openState[0], setOpen = openState[1];
-			var state = react.useState({ loading: false, error: null, records: [], total: 0, summary: null, day: 0 });
+			var state = react.useState({ loading: false, error: null, records: [], total: 0, summary: null, day: 0, span: 1, query: "", onlyFail: false, workspace: "", workspaces: [] });
 			var view = state[0], setView = state[1];
 			var openIdState = react.useState(null);
 			var openId = openIdState[0], setOpenId = openIdState[1];
@@ -1310,13 +1611,20 @@ window.__ModuleLoader__.load({
 			var todayState = react.useState(null);
 			var today = todayState[0], setToday = todayState[1];
 
-			function fetchDay(day, offset) {
-				setView(function (v) { return Object.assign({}, v, { loading: true, error: null, day: day }); });
-				var day0 = dayStartAt(day);
-				rpc("dsh-task-capsule/ledger", "query", { since: day0, until: day0 + 86400000, limit: 10, offset: offset || 0 }).then(function (data) {
+			function bounds(day, span) {
+				var lastDayStart = dayStartAt(day);
+				return { since: dayStartAt(day + Math.max(1, span) - 1), until: lastDayStart + 86400000 };
+			}
+
+			function fetchRange(day, span, offset, query, onlyFail, workspace) {
+				var b = bounds(day, span);
+				var ws = workspace || "";
+				setView(function (v) { return Object.assign({}, v, { loading: true, error: null, day: day, span: span, query: query, onlyFail: onlyFail, workspace: ws }); });
+				rpc("dsh-task-capsule/ledger", "query", { since: b.since, until: b.until, limit: 10, offset: offset || 0, query: query || "", onlyFail: !!onlyFail, workspace: ws }).then(function (data) {
 					setView(function (v) {
 						return {
-							loading: false, error: null, day: day,
+							loading: false, error: null, day: day, span: span, query: query, onlyFail: onlyFail, workspace: ws,
+							workspaces: Array.isArray(data.workspaces) ? data.workspaces : v.workspaces,
 							records: offset ? v.records.concat(data.records || []) : (data.records || []),
 							total: data.total || 0, summary: data.summary || null,
 						};
@@ -1327,7 +1635,6 @@ window.__ModuleLoader__.load({
 			}
 
 			function fetchToday() {
-				// 收起时的摘要条也要有数：单独拉一次今天（服务端顺带返回 summary）
 				var day0 = todayStart();
 				rpc("dsh-task-capsule/ledger", "query", { since: day0, until: day0 + 86400000, limit: 1 }).then(function (data) {
 					setToday(data.summary || null);
@@ -1335,15 +1642,15 @@ window.__ModuleLoader__.load({
 			}
 
 			react.useEffect(function () { fetchToday(); }, []);
-			react.useEffect(function () { if (open && view.day === 0 && view.records.length === 0 && !view.loading) fetchDay(0, 0); }, [open]);
+			react.useEffect(function () { if (open && view.day === 0 && view.records.length === 0 && !view.loading) fetchRange(0, view.span, 0, view.query, view.onlyFail, view.workspace); }, [open]);
 
 			function exportDay(fmt) {
-				var day0 = dayStartAt(view.day);
-				rpc("dsh-task-capsule/ledger", "export", { since: day0, until: day0 + 86400000 }).then(function (data) {
+				var b = bounds(view.day, view.span);
+				rpc("dsh-task-capsule/ledger", "export", { since: b.since, until: b.until, query: view.query || "", onlyFail: !!view.onlyFail, workspace: view.workspace || "" }).then(function (data) {
 					var records = data.records || [];
 					if (records.length === 0) return;
 					var text = fmt === "csv" ? ledgerCsv(records) : ledgerJsonl(records);
-					var d = new Date(day0);
+					var d = new Date(b.since);
 					var tag = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 					var blob = new Blob([text], { type: fmt === "csv" ? "text/csv;charset=utf-8" : "application/x-ndjson" });
 					var a = document.createElement("a");
@@ -1361,10 +1668,11 @@ window.__ModuleLoader__.load({
 			function copy(r) {
 				var text = [
 					r.title || tr("common.untitled"),
-					endLabel(r.endReason),
+					endLabel(r.endReason) + (r.errorCategory ? "[" + errorCatLabel(r.errorCategory) + "]" : ""),
 					fmtDur(r.duration),
-					(r.steps || 0) + tr("ledger.rowSteps") + (r.toolCalls || 0) + tr("ledger.rowTools"),
+					(r.runTurns ? tr("ledger.detailRunTurns") + r.runTurns + tr("common.pipe") : "") + (r.steps || 0) + tr("ledger.rowSteps") + (r.toolCalls || 0) + tr("ledger.rowTools"),
 					r.approvalWaitMs ? tr("ledger.rowApprovalWait") + fmtDur(r.approvalWaitMs) : "",
+					r.questionWaitMs ? tr("ledger.detailQuestionWait") + fmtDur(r.questionWaitMs) : "",
 				].filter(Boolean).join(tr("common.pipe"));
 				try {
 					if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
@@ -1385,31 +1693,60 @@ window.__ModuleLoader__.load({
 			var sum = today;
 			var chips = [];
 			if (sum && sum.count > 0) {
-				chips.push({ t: sum.count + tr("ledger.summaryTasks"), c: "acc" });
+				chips.push({ t: sum.count + tr("ledger.summaryRunsSuffix"), c: "acc" });
+				if (sum.sessions) chips.push({ t: sum.sessions + tr("ledger.sessionsSuffix"), c: "" });
 				if (sum.durationMs > 0) chips.push({ t: fmtDur(sum.durationMs), c: "" });
-				if (sum.approvalWaitMs > 0) chips.push({ t: tr("ledger.chipConfirm") + fmtDur(sum.approvalWaitMs), c: "warn" });
+				if (sum.waitMs > 0) chips.push({ t: tr("ledger.chipWait") + fmtDur(sum.waitMs), c: "warn" });
 				if (sum.failures > 0) chips.push({ t: tr("ledger.chipFail") + sum.failures, c: "bad" });
 				if (sum.interrupted > 0) chips.push({ t: tr("ledger.chipInterrupted") + sum.interrupted, c: "" });
+			}
+
+			function rangeLabel() {
+				if (view.span === 1) return dayLabel(view.day);
+				if (view.span === 7) return tr("ledger.range7");
+				if (view.span === 30) return tr("ledger.range30");
+				return view.span + "d";
 			}
 
 			var body = null;
 			if (open && view.error) {
 				body = h("div", { className: "pls-desc" },
 					tr("ledger.readFailed") + view.error + " ",
-					h("button", { type: "button", className: "pls-btn", onClick: function () { fetchDay(view.day, 0); } }, tr("ledger.retry")));
+					h("button", { type: "button", className: "pls-btn", onClick: function () { fetchRange(view.day, view.span, 0, view.query, view.onlyFail, view.workspace); } }, tr("ledger.retry")));
 			} else if (open) {
 				body = [
 					h("div", { className: "pls-daynav" },
-						h("button", { type: "button", className: "pls-btn", "aria-label": tr("ledger.prevDay"), onClick: function () { fetchDay(view.day + 1, 0); } }, "‹"),
-						h("span", { className: "plb-chip" }, dayLabel(view.day)),
+						h("button", { type: "button", className: "pls-btn", "aria-label": tr("ledger.prevDay"), onClick: function () { fetchRange(view.day + view.span, view.span, 0, view.query, view.onlyFail, view.workspace); } }, "‹"),
+						h("span", { className: "plb-chip" }, rangeLabel()),
 						h("button", {
 							type: "button", className: "pls-btn", "aria-label": tr("ledger.nextDay"),
 							disabled: view.day === 0,
-							onClick: function () { fetchDay(Math.max(0, view.day - 1), 0); },
+							onClick: function () { fetchRange(Math.max(0, view.day - view.span), view.span, 0, view.query, view.onlyFail, view.workspace); },
 						}, "›"),
-						h("span", { className: "pls-desc", style: { margin: "0", flex: "1" } }, summarizeLine(view.summary)),
+						h("button", { type: "button", className: "pls-btn" + (view.span === 1 ? " on" : ""), onClick: function () { fetchRange(0, 1, 0, view.query, view.onlyFail, view.workspace); } }, tr("ledger.rangeToday")),
+						h("button", { type: "button", className: "pls-btn" + (view.span === 7 ? " on" : ""), onClick: function () { fetchRange(0, 7, 0, view.query, view.onlyFail, view.workspace); } }, tr("ledger.range7")),
+						h("button", { type: "button", className: "pls-btn" + (view.span === 30 ? " on" : ""), onClick: function () { fetchRange(0, 30, 0, view.query, view.onlyFail, view.workspace); } }, tr("ledger.range30")),
+						h("span", { style: { flex: "1" } }),
 						h("button", { type: "button", className: "pls-btn", onClick: function () { exportDay("csv"); } }, "CSV"),
 						h("button", { type: "button", className: "pls-btn", onClick: function () { exportDay("jsonl"); } }, "JSONL")),
+					h("div", { className: "pls-desc", style: { margin: "0" } }, summarizeLine(view.summary)),
+					h("div", { className: "pls-filterrow" },
+						h("input", {
+							className: "pls-input", type: "search", placeholder: tr("ledger.searchPlaceholder"), value: view.query,
+							onChange: function (e) { setView(function (v) { return Object.assign({}, v, { query: e.target.value }); }); },
+							onKeyDown: function (e) { if (e.key === "Enter") fetchRange(view.day, view.span, 0, e.target.value, view.onlyFail, view.workspace); },
+						}),
+						h("button", { type: "button", className: "pls-btn", onClick: function () { fetchRange(view.day, view.span, 0, view.query, view.onlyFail, view.workspace); } }, "⌕"),
+						h("select", {
+							className: "pls-sel", "aria-label": tr("ledger.workspaceAll"), value: view.workspace || "",
+							onChange: function (e) { fetchRange(view.day, view.span, 0, view.query, view.onlyFail, e.target.value); },
+						},
+							h("option", { value: "" }, tr("ledger.workspaceAll")),
+							(view.workspaces || []).map(function (w) { return h("option", { key: w, value: w }, w.split("/").filter(Boolean).slice(-1)[0] || w); }),
+							h("option", { value: "__none__" }, tr("ledger.workspaceNone"))),
+						h("label", { className: "pls-chk" },
+							h("input", { type: "checkbox", checked: !!view.onlyFail, onChange: function (e) { fetchRange(view.day, view.span, 0, view.query, e.target.checked, view.workspace); } }),
+							tr("ledger.onlyFail"))),
 					view.records.map(function (r) {
 						var isOpen = openId === r.recordId;
 						return h("div", { key: r.recordId, className: "pls-entry" },
@@ -1420,18 +1757,23 @@ window.__ModuleLoader__.load({
 								onClick: function () { setOpenId(isOpen ? null : r.recordId); },
 							},
 								h("span", { className: "dot", style: { background: isSuccessEnd(r.endReason) ? "var(--pl-ok)" : (r.recovered ? "var(--pl-warn)" : "var(--pl-err)") } }),
-								h("span", { className: "t" }, (r.title || tr("common.untitled")) + (r.recovered ? tr("ledger.recoveredTag") : "")),
+								h("span", { className: "t" }, (r.title || tr("common.untitled")) + (r.recovered ? tr("ledger.recoveredTag") : "") + (r.errorCategory ? " [" + errorCatLabel(r.errorCategory) + "]" : "")),
 								h("span", { className: "m" }, fmtDur(r.duration))),
 							isOpen ? h("div", { className: "pls-entry-body" },
-								h("div", null, tr("ledger.end") + endLabel(r.endReason) + (r.errorMessage ? " · " + truncate(r.errorMessage, 80) : "")),
+								h("div", null, tr("ledger.end") + endLabel(r.endReason) + (r.errorMessage ? " · " + truncate(r.errorMessage, 120) : "")),
 								h("div", null, (r.steps || 0) + tr("ledger.rowStepsDot") + (r.toolCalls || 0) + tr("ledger.rowToolsLong") + (r.approvalCount ? " · " + r.approvalCount + tr("ledger.rowApprovals") + fmtDur(r.approvalWaitMs) : "")),
+								(r.runTurns != null || r.questionWaitMs || r.pendingApprovalWaitMs || r.questionPendingWaitMs) ? h("div", null,
+									(r.runTurns != null ? tr("ledger.detailRunTurns") + r.runTurns : "") +
+									(r.questionWaitMs ? " · " + tr("ledger.detailQuestionWait") + fmtDur(r.questionWaitMs) : "") +
+									((r.pendingApprovalWaitMs || r.questionPendingWaitMs) ? " · " + tr("ledger.detailPendingWait") + fmtDur((r.pendingApprovalWaitMs || 0) + (r.questionPendingWaitMs || 0)) : "")) : null,
+								r.workspace ? h("div", null, tr("ledger.detailWorkspace") + r.workspace) : null,
 								r.models && r.models.length ? h("div", null, tr("ledger.models") + r.models.join(tr("common.listSep"))) : null,
 								h("div", null, tr("ledger.start") + new Date(r.startTime || 0).toLocaleString() + tr("ledger.startEnd") + new Date(r.endTime || 0).toLocaleString()),
 								h("button", { type: "button", className: "pls-btn", onClick: function () { copy(r); } }, copied === r.recordId ? tr("ledger.copied") : tr("ledger.copy"))) : null);
 					}),
-					(!view.loading && view.records.length === 0) ? h("div", { className: "pls-desc" }, (view.day === 0 ? tr("ledger.today") : dayLabel(view.day)) + tr("ledger.noRecords")) : null,
+					(!view.loading && view.records.length === 0) ? h("div", { className: "pls-desc" }, rangeLabel() + tr("ledger.noRecords")) : null,
 					view.records.length < view.total
-						? h("button", { type: "button", className: "pls-btn", onClick: function () { fetchDay(view.day, view.records.length); } },
+						? h("button", { type: "button", className: "pls-btn", onClick: function () { fetchRange(view.day, view.span, view.records.length, view.query, view.onlyFail, view.workspace); } },
 							view.loading ? tr("ledger.loading") : tr("ledger.loadMore") + (view.total - view.records.length) + tr("ledger.loadMoreClose"))
 						: null,
 				];
@@ -1445,7 +1787,7 @@ window.__ModuleLoader__.load({
 					onClick: function () {
 						var next = !open;
 						setOpen(next);
-						if (next && view.day === 0 && view.records.length === 0 && !view.loading) fetchDay(0, 0);
+						if (next && view.day === 0 && view.records.length === 0 && !view.loading) fetchRange(0, view.span, 0, view.query, view.onlyFail, view.workspace);
 					},
 				},
 					h("span", { className: "plb-title" }, tr("ledger.title")),
@@ -1466,6 +1808,7 @@ window.__ModuleLoader__.load({
 		function apply(ctx) {
 			ctxRef.current = ctx;
 			ensureCss();
+			attachNativeStatus(ctx);
 			// 语言：locale 是可选服务，可能比本插件晚挂载。先按浏览器语言兜底，
 			// 服务一出现就接管；两处都拿不到才留在 zh（与旧版 DSH 的行为一致）。
 			var localeSvc = null;

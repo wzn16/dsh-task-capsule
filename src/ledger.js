@@ -1,18 +1,19 @@
 // dsh-task-capsule · 账本：会话收尾记录的持久层。
 //
 // 单写者模型：只有 host 进程写账本，浏览器侧只读路由。
-//  - ledger.jsonl  追加写，一行一条收尾记录（崩溃最多丢最后一行）
-//  - ledger.1.jsonl 轮转后的上一代（只留一代）
-//  - open.json     运行中的任务快照，原子重写 + 5s 节流
-//  - meta.json     已读位、计数、错误计数
+//  - ledger.jsonl    当前代，追加写
+//  - ledger.1.jsonl / ledger.2.jsonl  轮转后的前两代（旧→新整体搬迁，不丢历史）
+//  - open.json      运行中的任务快照，原子重写 + 5s 节流
+//  - meta.json      已读位、计数、错误计数
 // 目录：${DSH_HOME:-~/.dsh}/dsh-task-capsule/
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 
 export const SCHEMA_VERSION = 1
-const MAX_RECORDS = 1000
-const MAX_BYTES = 2 * 1024 * 1024
+const DEFAULT_MAX_RECORDS = 5000
+const DEFAULT_MAX_BYTES = 8 * 1024 * 1024
+const MAX_GENERATIONS = 3 // 当前代 + 两代轮转
 const OPEN_THROTTLE_MS = 5000
 
 export function ledgerDir() {
@@ -26,40 +27,102 @@ export function ledgerPaths() {
     open: path.join(dir, 'open.json'),
     ledger: path.join(dir, 'ledger.jsonl'),
     rotated: path.join(dir, 'ledger.1.jsonl'),
+    rotated2: path.join(dir, 'ledger.2.jsonl'),
     meta: path.join(dir, 'meta.json'),
   }
 }
 
-/** 记录主键：同一会话同一结束时刻即同一条。 */
 const TOKEN_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'reasoningTokens', 'cacheReadTokens']
+
+/** 错误归类：只根据结束原因与错误文案做保守分桶，供通知和账本展示。 */
+export function classifyError(endReason, message) {
+  if (endReason !== 'error') return ''
+  const m = String(message || '').toLowerCase()
+  if (/quota|rate.?limit|insufficient_balance|usage limit|no_healthy|余额|429\b/.test(m)) return 'quota'
+  if (/timed out|timeout|超时/.test(m)) return 'timeout'
+  if (/connection|econn|connect-refused|network|fetch failed|socket|503\b|502\b|504\b/.test(m)) return 'network'
+  if (/tool call|invalid_request|bad request|400\b|expected\b|schema/.test(m)) return 'model'
+  return 'other'
+}
 
 /** 一段记录区间的汇总（今日/对账都用它，纯函数，可测）。 */
 export function summarizeRecords(records) {
-  let durationMs = 0, steps = 0, toolCalls = 0, approvalWaitMs = 0, failures = 0, interrupted = 0, recovered = 0
+  let durationMs = 0, steps = 0, toolCalls = 0, approvalWaitMs = 0, waitMs = 0, failures = 0, interrupted = 0, recovered = 0
   let slowest = null
+  const sessions = new Set()
+  const errorsByCategory = { quota: 0, timeout: 0, network: 0, model: 0, other: 0 }
   for (const r of records) {
-    durationMs += Number(r.duration) || 0
+    const dur = Number(r.duration) || 0
+    durationMs += dur
     steps += Number(r.steps) || 0
     toolCalls += Number(r.toolCalls) || 0
-    approvalWaitMs += Number(r.approvalWaitMs) || 0
-    // 中断（宿主重启/崩溃）与用户主动关会话，不算"没跑成"；只有真报错才计失败
+    const aw = Number(r.approvalWaitMs) || 0
+    approvalWaitMs += aw
+    const w = aw + (Number(r.pendingApprovalWaitMs) || 0) + (Number(r.questionWaitMs) || 0) + (Number(r.questionPendingWaitMs) || 0)
+    waitMs += w
+    if (r.sessionId) sessions.add(r.sessionId)
     const cut = r.endReason === 'interrupted' || r.endReason === 'disposed' || r.recovered === true
     if (cut) interrupted++
-    else if (r.endReason !== 'completed') failures++
+    else if (r.endReason !== 'completed') {
+      failures++
+      if (r.endReason === 'error') {
+        const cat = r.errorCategory || classifyError(r.endReason, r.errorMessage) || 'other'
+        errorsByCategory[cat] = (errorsByCategory[cat] || 0) + 1
+      }
+    }
     if (r.recovered) recovered++
-    if (!slowest || (Number(r.duration) || 0) > (Number(slowest.duration) || 0)) slowest = r
+    if (!slowest || dur > (Number(slowest.duration) || 0)) slowest = r
   }
   return {
     count: records.length,
+    sessions: sessions.size,
     durationMs,
+    activeMs: Math.max(0, durationMs - waitMs),
+    waitMs,
     steps,
     toolCalls,
     approvalWaitMs,
     failures,
     interrupted,
     recovered,
+    errorsByCategory,
     slowest: slowest ? { recordId: slowest.recordId, title: slowest.title || '', duration: Number(slowest.duration) || 0 } : null,
   }
+}
+
+/** 自动消息/子代理通知类会话：标题由系统写入，不是用户发起的任务。 */
+export function isAutomatedSession(record) {
+  const t = String((record && record.title) || '')
+  return /^Agent lead sent a message\b/i.test(t) || /^\[.*\]\s*Agent lead sent a message\b/i.test(t)
+}
+
+/** 按会话聚合最近记录：每个会话只留最新一条结果 + 今日/累计运行次数。 */
+export function summarizeSessions(records, now = Date.now(), hideAutomated = true) {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  const todayStart = d.getTime()
+  const map = new Map()
+  for (const r of records) {
+    if (!r || !r.sessionId) continue
+    if (hideAutomated && isAutomatedSession(r)) continue
+    const end = Number(r.endTime) || 0
+    let s = map.get(r.sessionId)
+    if (!s) {
+      s = { sessionId: r.sessionId, title: r.title || '', lastEndTime: 0, lastEndReason: '', lastDuration: 0, lastRecordId: '', totalRuns: 0, todayRuns: 0, lastRecovered: false }
+      map.set(r.sessionId, s)
+    }
+    s.totalRuns++
+    if (end >= todayStart) s.todayRuns++
+    if (end > s.lastEndTime || !s.lastRecordId) {
+      s.lastEndTime = end
+      s.lastEndReason = r.endReason || ''
+      s.lastDuration = Number(r.duration) || 0
+      s.lastRecordId = r.recordId || ''
+      s.lastRecovered = !!r.recovered
+      if (r.title) s.title = r.title
+    }
+  }
+  return [...map.values()].sort((a, b) => b.lastEndTime - a.lastEndTime)
 }
 
 /** 清掉历史记录里的 token 字段（v0.5 起不再采集），返回清掉的字段数。 */
@@ -95,7 +158,7 @@ export function parseLedgerLines(text) {
   return { records: out, errors }
 }
 
-/** 未读：结束时间晚于已读位，且不是崩溃恢复出来的陈年记录。 */
+/** 未读：结束时间晚于已读位。 */
 export function countUnread(records, lastReadAt) {
   const since = Number(lastReadAt) || 0
   let n = 0
@@ -104,7 +167,7 @@ export function countUnread(records, lastReadAt) {
 }
 
 function ensureDir(dir) {
-  try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }) } catch { /* 目录已存在或无权限，后续写会报错并计数 */ }
+  try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }) } catch { /* 后续写会报错并计数 */ }
 }
 
 function readJsonFile(file, fallback) {
@@ -120,23 +183,39 @@ function atomicWrite(file, text) {
   fs.renameSync(tmp, file)
 }
 
-export function createLedger({ log = console } = {}) {
+export function createLedger({ log = console, getRetention } = {}) {
   const files = ledgerPaths()
-  const meta = {
-    lastReadAt: 0,
-    completedCount: 0,
-    parseErrors: 0,
-    writeErrors: 0,
-    recovered: 0,
-  }
-  let records = [] // 新 → 旧
+  const meta = { lastReadAt: 0, completedCount: 0, parseErrors: 0, writeErrors: 0, recovered: 0, unsupported: 0 }
+  let records = []
+  let currentCount = 0
   let seq = 0
   let lastOpenWrite = 0
   let loaded = false
-  let readOnly = false // 账本里出现更新 schema 的记录时置位：只读降级，绝不改写或丢弃
+  let readOnly = false
+  let readOnlyReason = ''
+  let corruption = []
   let warnedReadOnly = false
 
-  /** 启动时读盘：账本 + meta；整卷不可读时改名保留，不静默清空。 */
+  function retention() {
+    let r = null
+    try { r = typeof getRetention === 'function' ? getRetention() : null } catch { r = null }
+    const maxRecords = Math.max(100, Math.floor(Number(r && r.ledgerMaxRecords) || DEFAULT_MAX_RECORDS))
+    const maxBytes = Math.max(256 * 1024, Math.floor(Number(r && r.ledgerMaxBytes) || DEFAULT_MAX_BYTES))
+    return { maxRecords, maxBytes }
+  }
+
+  function readGen(file) {
+    try {
+      const text = fs.readFileSync(file, 'utf8')
+      const parsed = parseLedgerLines(text)
+      return { records: parsed.records, errors: parsed.errors, size: Buffer.byteLength(text) }
+    } catch (e) {
+      const missing = e && e.code === 'ENOENT'
+      return { records: [], errors: 0, size: 0, missing, readError: missing ? '' : ((e && e.message) || String(e)) }
+    }
+  }
+
+  /** 启动时读盘：当前代 + 两代轮转全部读回并去重；不静默丢弃历史。 */
   function load() {
     if (loaded) return records
     loaded = true
@@ -151,24 +230,38 @@ export function createLedger({ log = console } = {}) {
       meta.unsupported = Number(savedMeta.unsupported) || 0
     }
 
-    try {
-      const text = fs.readFileSync(files.ledger, 'utf8')
-      const parsed = parseLedgerLines(text)
-      meta.parseErrors += parsed.errors
-      records = parsed.records
-    } catch {
-      records = [] // 文件还不存在，属正常
+    const main = readGen(files.ledger)
+    currentCount = main.records.length
+    const rot1 = readGen(files.rotated)
+    const rot2 = readGen(files.rotated2)
+    const older = [rot1, rot2].reverse() // .2 最旧，先入 map 再被新代覆盖
+    for (const g of older) meta.parseErrors += g.errors
+
+    // 损坏检测：整卷读不出/整卷无一条可解析 → 只读降级并给出可执行自愈提示；部分坏行也记录
+    corruption = []
+    for (const [name, g] of [['ledger.jsonl', main], ['ledger.1.jsonl', rot1], ['ledger.2.jsonl', rot2]]) {
+      if (g.readError) corruption.push({ file: name, reason: '读取失败：' + g.readError, records: 0, whole: true })
+      else if (!g.missing && g.errors > 0) corruption.push({ file: name, reason: g.errors + ' 行无法解析', records: g.records.length, whole: g.records.length === 0 })
+    }
+    if (main.readError || (!main.missing && main.errors > 0 && main.records.length === 0)) {
+      readOnly = true
+      readOnlyReason = 'corrupt'
+      log.warn('[dsh-task-capsule] ledger 当前代整卷损坏——进入只读降级，请在插件目录运行 node scripts/repair-ledger.mjs 体检/修复')
+      return records
     }
 
-    records.sort((a, b) => (b.endTime || 0) - (a.endTime || 0))
+    let stripped = 0
+    stripped += stripTokenFields(main.records)
+    for (const g of older) stripped += stripTokenFields(g.records)
+
+    const byId = new Map()
+    for (const g of older) for (const r of g.records) byId.set(r.recordId || makeRecordId(r), r)
+    for (const r of main.records) byId.set(r.recordId || makeRecordId(r), r)
+    records = [...byId.values()].sort((a, b) => (b.endTime || 0) - (a.endTime || 0))
     seq = records.reduce((m, r) => Math.max(m, Number(r.seq) || 0), 0)
 
-    // schema 越界防护：比本插件更新的记录 → 只读降级。
-    // 这类记录保留在内存与文件里，但本插件不再追加写、也不做清洗重写——防旧版本写坏新格式。
     let unsupported = 0
-    for (const r of records) {
-      if ((Number(r.schemaVersion) || 1) > SCHEMA_VERSION) unsupported++
-    }
+    for (const r of records) if ((Number(r.schemaVersion) || 1) > SCHEMA_VERSION) unsupported++
     meta.unsupported = unsupported
     if (unsupported > 0) {
       readOnly = true
@@ -176,12 +269,10 @@ export function createLedger({ log = console } = {}) {
       return records
     }
 
-    // 一次性清洗：删字段前写下的记录里还带着 token，重写到干净形态并留一份 .bak
-    const stripped = stripTokenFields(records)
     if (stripped > 0) {
       try { fs.copyFileSync(files.ledger, files.ledger + '.bak-tokens') } catch { /* 备份失败不阻断 */ }
       try {
-        const body = records.slice().reverse().map((r) => JSON.stringify(r)).join('\n') + '\n'
+        const body = main.records.slice().reverse().map((r) => JSON.stringify(r)).join('\n') + (main.records.length ? '\n' : '')
         atomicWrite(files.ledger, body)
         log.warn('[dsh-task-capsule] stripped', stripped, 'token field(s) from existing ledger')
       } catch (e) {
@@ -228,12 +319,18 @@ export function createLedger({ log = console } = {}) {
     }
   }
 
-  function rotateIfNeeded() {
-    try {
-      const st = fs.statSync(files.ledger)
-      if (st.size < MAX_BYTES) return
-    } catch { return }
+  /** 当前代超限（条数或字节）：整体搬迁到上一代，保留两代历史。 */
+  function rotateIfNeeded(nextBytes) {
+    const { maxRecords, maxBytes } = retention()
+    let size = 0
+    try { size = fs.statSync(files.ledger).size } catch { return }
+    const overCount = currentCount >= maxRecords
+    const overBytes = size > 0 && size + nextBytes > maxBytes
+    if (!overCount && !overBytes) return
+    try { fs.rmSync(files.rotated2, { force: true }) } catch { /* 旧代清理失败不阻断 */ }
+    try { if (fs.existsSync(files.rotated)) fs.renameSync(files.rotated, files.rotated2) } catch { /* 继续 */ }
     try { fs.renameSync(files.ledger, files.rotated) } catch { /* 轮转失败不阻断追加 */ }
+    currentCount = 0
   }
 
   /** 追加一条收尾记录（补 seq/recordId/时间，返回落盘后的记录）。 */
@@ -254,15 +351,20 @@ export function createLedger({ log = console } = {}) {
     } else {
       try {
         ensureDir(files.dir)
-        rotateIfNeeded()
-        fs.appendFileSync(files.ledger, JSON.stringify(r) + '\n', { mode: 0o600 })
+        const line = JSON.stringify(r) + '\n'
+        rotateIfNeeded(Buffer.byteLength(line))
+        fs.appendFileSync(files.ledger, line, { mode: 0o600 })
+        currentCount++
       } catch (e) {
         meta.writeErrors++
         log.warn('[dsh-task-capsule] ledger append failed:', (e && e.message) || String(e))
       }
     }
     records.unshift(r)
-    if (records.length > MAX_RECORDS) records.length = MAX_RECORDS
+    // 内存与磁盘三代的容量上限保持一致，避免“重启后能查 2931 条、写一条变 1000 条”
+    const { maxRecords } = retention()
+    const memoryCap = maxRecords * MAX_GENERATIONS
+    if (records.length > memoryCap) records.length = memoryCap
     meta.completedCount++
     saveMeta()
     return r
@@ -294,16 +396,13 @@ export function createLedger({ log = console } = {}) {
     }
   }
 
-  /** 标记已读到某一时刻。 */
   function markRead(at = Date.now()) {
     meta.lastReadAt = Number(at) || Date.now()
     saveMeta()
     return meta.lastReadAt
   }
 
-  function unread() {
-    return countUnread(records, meta.lastReadAt)
-  }
+  function unread() { return countUnread(records, meta.lastReadAt) }
 
   function stats() {
     return {
@@ -314,20 +413,14 @@ export function createLedger({ log = console } = {}) {
       writeErrors: meta.writeErrors,
       recovered: meta.recovered,
       readOnly,
+      readOnlyReason,
+      corruption: corruption.slice(),
       unsupported: meta.unsupported,
       stored: records.length,
+      currentCount,
+      retention: retention(),
     }
   }
 
-  return {
-    load,
-    recoverOpen,
-    append,
-    saveOpen,
-    markRead,
-    unread,
-    stats,
-    records: () => records.slice(),
-    paths: files,
-  }
+  return { load, recoverOpen, append, saveOpen, markRead, unread, stats, records: () => records.slice(), paths: files }
 }

@@ -8,8 +8,9 @@
 //   const off = tracker.onFinish((rec) => {}) // 任务结束回调
 //   tracker.dispose()                        // 退订会话事件
 
-import { createLedger, summarizeRecords } from './ledger.js'
+import { createLedger, summarizeRecords, classifyError, summarizeSessions } from './ledger.js'
 import { EVENTS } from './platform.js'
+import { readConfig } from './config.js'
 
 /** 内存里最近完成记录保留条数（新→旧）；持久层另有 1000 条上限。 */
 const MAX_COMPLETED = 30
@@ -18,10 +19,12 @@ export function createTracker(ctx) {
   const activeSessions = new Map() // sessionId -> 追踪记录
   const completedSessions = [] // 最近完成（新→旧）
   const finishListeners = new Set()
+  const waitListeners = new Set()
+  const workspaceBySession = new Map()
   const disposers = []
 
   // 账本：收尾记录落盘，重启后仍能看到历史与未读；顺带把崩溃前挂着的任务补成 interrupted
-  const ledger = createLedger({ log: console })
+  const ledger = createLedger({ log: console, getRetention: () => readConfig(ctx) })
   try {
     ledger.load()
     const recovered = ledger.recoverOpen()
@@ -77,7 +80,9 @@ export function createTracker(ctx) {
     const record = {
       startTime: Date.now(),
       title: '',
-      turns: 0,
+      turns: 0, // 会话全局轮次序号（旧口径，仅兼容保留）
+      runTurns: 0, // 本次运行跨过的轮次数（新口径）
+      seenTurns: new Set(),
       steps: 0,
       toolCalls: 0,
       models: new Set(),
@@ -85,10 +90,16 @@ export function createTracker(ctx) {
       endReason: '',
       errorMessage: '',
       firstPrompt: '',
+      workspace: workspaceBySession.get(sid) || '',
+      replyPreview: '',
       // 工具等待用户确认（dsh 会话流 approval/asked）：浏览器侧据此弹"需确认"通知
       approvals: new Map(), // approvalId -> { toolName, reason, askedAt }
-      questions: new Map(), // ask_user_question 等待用户选择：qid -> { title, question, askedAt }
+      questions: new Map(), // ask_user_question 等待用户选择：qid -> { askedAt, ... }
       approvalLog: [], // 已决审批：{ id, toolName, askedAt, decidedAt, waitMs }
+      questionLog: [], // 已决提问：{ id, askedAt, resolvedAt, waitMs }
+      questionCount: 0,
+      questionWaitMs: 0,
+      questionPendingWaitMs: 0,
       phase: 'think',
       phaseAt: Date.now(),
       lastActivityAt: Date.now(),
@@ -109,21 +120,33 @@ export function createTracker(ctx) {
     activeSessions.delete(sid)
     const endTime = Date.now()
     const duration = endTime - session.startTime
+    // 收尾时还挂着的等待也要计入：否则“等了一小时没人点，最后关掉”会被记成纯运行时间
+    const pendingApprovalWaitMs = [...session.approvals.values()].reduce((sum, a) => sum + Math.max(0, endTime - (Number(a.askedAt) || endTime)), 0)
+    const pendingQuestionWaitMs = [...session.questions.values()].reduce((sum, q) => sum + Math.max(0, endTime - (Number(q.askedAt) || endTime)), 0) + (Number(session.questionPendingWaitMs) || 0)
     const record = {
       sessionId: sid,
       title: session.title || truncate(session.firstPrompt, 60) || '',
       duration,
       turns: session.turns,
+      runTurns: session.runTurns || session.seenTurns.size || 0,
       steps: session.steps,
       toolCalls: session.toolCalls,
       models: [...session.models],
       provider: session.provider,
       endReason: session.endReason,
       errorMessage: session.errorMessage,
+      errorCategory: classifyError(session.endReason, session.errorMessage),
       // 助手正文不下发：浏览器侧零引用，留着等于每次轮询都把原文发一遍
       approvals: session.approvalLog.slice(),
       approvalCount: session.approvalLog.length,
       approvalWaitMs: session.approvalLog.reduce((sum, a) => sum + (Number(a.waitMs) || 0), 0),
+      pendingApprovalWaitMs,
+      questions: session.questionLog.slice(),
+      questionCount: session.questionCount,
+      questionWaitMs: session.questionWaitMs,
+      questionPendingWaitMs: pendingQuestionWaitMs,
+      workspace: session.workspace || workspaceBySession.get(sid) || '',
+      replyPreview: session.replyPreview || '',
       startTime: session.startTime,
       endTime,
     }
@@ -138,6 +161,12 @@ export function createTracker(ctx) {
     }
   }
 
+  function emitWait(payload) {
+    for (const fn of waitListeners) {
+      try { fn(payload) } catch (e) { console.error('[dsh-task-capsule] task-track wait listener error:', e && e.message) }
+    }
+  }
+
   function handleSessionEvent(sessionQuery, session, event) {
     const sid = typeof session === 'object' && session ? (session.id || '') : String(session || '')
     if (!sid || !event || !event.type) return
@@ -149,7 +178,10 @@ export function createTracker(ctx) {
       s.phaseAt = event.time || Date.now()
       s.lastActivityAt = s.phaseAt
       if (event.data && event.data.turn !== undefined) {
+        // turns 是会话全局轮次序号（旧口径）；runTurns 只数本次运行跨过的轮次
         s.turns = Math.max(s.turns, num(event.data.turn) + 1)
+        s.seenTurns.add(num(event.data.turn))
+        s.runTurns = s.seenTurns.size
       }
       return
     }
@@ -171,7 +203,10 @@ export function createTracker(ctx) {
       return
     }
     if (event.type === 'turn/end' && s.questions.size > 0) {
-      // 回合都结束了还挂着的提问必是残留——这条不依赖 reason 字段
+      // 回合都结束了还挂着的提问必是残留；残留等待也要记账，不能静默清掉
+      for (const q of s.questions.values()) {
+        s.questionPendingWaitMs += Math.max(0, now - (Number(q.askedAt) || now))
+      }
       s.questions.clear()
     }
     if (event.type === 'turn/end' && event.data && event.data.reason) {
@@ -182,8 +217,6 @@ export function createTracker(ctx) {
         const msg = (reason.error && (reason.error.message || reason.error.code)) || ''
         s.errorMessage = typeof msg === 'string' ? msg : String(msg)
       }
-      // 回合都结束了还挂着的提问必是残留
-      if (s.questions.size > 0) s.questions.clear()
     } else if (event.type === 'approval/asked' && event.data) {
       // 工具等待用户确认/批准：挂在会话记录上，/status 下发给浏览器弹"需确认"通知
       const id = typeof event.data.id === 'string' ? event.data.id : ''
@@ -192,6 +225,13 @@ export function createTracker(ctx) {
           toolName: typeof event.data.toolName === 'string' ? event.data.toolName : '',
           reason: typeof event.data.reason === 'string' ? truncate(event.data.reason, 200) : '',
           askedAt: event.time || Date.now(),
+        })
+        emitWait({
+          sessionId: sid,
+          title: s.title || truncate(s.firstPrompt, 60) || '',
+          kind: 'confirm',
+          toolName: typeof event.data.toolName === 'string' ? event.data.toolName : '',
+          reason: typeof event.data.reason === 'string' ? truncate(event.data.reason, 120) : '',
         })
       }
       s.lastActivityAt = now
@@ -236,6 +276,13 @@ export function createTracker(ctx) {
           text: info.text,
           optionCount: info.optionCount,
         })
+        s.questionCount++
+        emitWait({
+          sessionId: sid,
+          title: s.title || truncate(s.firstPrompt, 60) || '',
+          kind: 'ask',
+          text: [info.header, info.text].filter(Boolean).join(' · '),
+        })
       }
     } else if (event.type === 'tool/result' && event.data) {
       // 载荷是嵌套的：data.message.source.callId（宿主 appendToolResult 里构造），顶层没有 id
@@ -243,15 +290,30 @@ export function createTracker(ctx) {
       const rid = (typeof src.callId === 'string' && src.callId)
         || (typeof event.data.callId === 'string' && event.data.callId)
         || ''
-      if (rid) s.questions.delete(rid)
+      if (rid) {
+        const q = s.questions.get(rid)
+        if (q) {
+          const waitMs = Math.max(0, now - (Number(q.askedAt) || now))
+          s.questionWaitMs += waitMs
+          s.questionLog.push({ id: rid, askedAt: q.askedAt, resolvedAt: now, waitMs })
+          if (s.questionLog.length > 20) s.questionLog.shift()
+          s.questions.delete(rid)
+        }
+      }
     } else if (event.type === 'user/message') {
       if (!s.firstPrompt && event.data && event.data.content) {
         const text = extractText(event.data.content)
         if (text) s.firstPrompt = text
       }
     } else if (event.type === 'assistant/message' && event.data) {
-      // token 由 DSH 自带会话统计条负责，本插件不采集、不落盘、不下发
-      // 助手正文不再留存：账本只记计数与结束原因，正文既不落盘也不下发
+      // 默认不落助手正文；仅当用户显式打开“完成卡显示回复首行”时，保留一行摘要供通知卡使用
+      try {
+        if (readConfig(ctx).showReplyPreview === true) {
+          const raw = event.data.content || (event.data.message && event.data.message.content)
+          const txt = extractText(raw)
+          if (txt) s.replyPreview = truncate(txt.split(/\r?\n/)[0].trim(), 120)
+        }
+      } catch { /* 摘要失败不影响计数 */ }
     } else if (event.type === 'request/context' && event.data) {
       if (event.data.provider) s.provider = event.data.provider
       if (event.data.model) s.models.add(event.data.model)
@@ -283,6 +345,20 @@ export function createTracker(ctx) {
   // 不能在 setup 时软获取 sessionQuery（可能早于服务激活），用 inject 等就绪
   disposers.push(ctx.inject(['sessionQuery'], (sqCtx) => {
     const sessionQuery = sqCtx.sessionQuery
+    // 工作区元数据：listSessions 轻量返回 header.cwd；只做内存映射，用于项目筛选/回填旧记录
+    const refreshWorkspaces = () => {
+      try {
+        if (!sessionQuery || typeof sessionQuery.listSessions !== 'function') return
+        Promise.resolve(sessionQuery.listSessions()).then((list) => {
+          if (!Array.isArray(list)) return
+          for (const rec of list) {
+            const h = rec && rec.header
+            if (h && h.id) workspaceBySession.set(String(h.id), typeof h.cwd === 'string' ? h.cwd : '')
+          }
+        }).catch(() => {})
+      } catch { /* 旧版没有 listSessions：项目字段留空 */ }
+    }
+    refreshWorkspaces()
     disposers.push(sqCtx.on(EVENTS.sessionEvent, (session, event) => {
       try {
         handleSessionEvent(sessionQuery, session, event)
@@ -313,6 +389,41 @@ export function createTracker(ctx) {
     }))
   }))
 
+  function enrichRecords() {
+    return ledger.records().map((r) => {
+      const ws = r.workspace || workspaceBySession.get(r.sessionId) || ''
+      return ws === r.workspace ? r : Object.assign({}, r, { workspace: ws })
+    })
+  }
+
+  function filterLedgerRecords(records, since, until, opts) {
+    const q = typeof opts.query === 'string' ? opts.query.trim().toLowerCase() : ''
+    const onlyFail = opts.onlyFail === true
+    const model = typeof opts.model === 'string' ? opts.model.trim().toLowerCase() : ''
+    const workspace = typeof opts.workspace === 'string' ? opts.workspace.trim() : ''
+    return records.filter((r) => {
+      if (workspace) {
+        if (workspace === '__none__') { if (r.workspace) return false }
+        else if ((r.workspace || '') !== workspace) return false
+      }
+      const end = r.endTime || 0
+      if (end < since || end >= until) return false
+      if (onlyFail) {
+        const cut = r.endReason === 'interrupted' || r.endReason === 'disposed' || r.recovered === true
+        if (cut || r.endReason === 'completed') return false
+      }
+      if (model) {
+        const ms = Array.isArray(r.models) ? r.models.join(' ').toLowerCase() : ''
+        if (!ms.includes(model)) return false
+      }
+      if (q) {
+        const hay = [r.title, r.sessionId, r.errorMessage, r.workspace || '', Array.isArray(r.models) ? r.models.join(' ') : ''].join(' ').toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }
+
   return {
     /** 当前快照（活跃任务 + 最近完成），供 /status 路由下发。 */
     snapshot(now) {
@@ -337,17 +448,26 @@ export function createTracker(ctx) {
         })
       }
       // 最近完成以落盘账本为准（重启后仍在），内存数组只做加速
-      const stored = ledger.records()
-      const recent = stored.length > 0 ? stored.slice(0, 20) : completedSessions.slice(0, 20)
+      const stored = ledger.records().length > 0 ? ledger.records() : completedSessions
+      const recent = stored.slice(0, 20)
+      let cfg = null
+      try { cfg = readConfig(ctx) } catch { cfg = null }
+      const recentSessions = summarizeSessions(stored, at, !(cfg && cfg.hideAutomatedSessions === false)).slice(0, 20)
       // 运行中快照顺手落盘（内部 5s 节流），崩溃后靠它恢复
       ledger.saveOpen(active, at)
-      return { now: at, active, recent, stats: ledger.stats() }
+      return { now: at, active, recent, recentSessions, stats: ledger.stats() }
     },
     /** 任务结束订阅（返回退订函数）；异常不会打断其他订阅者。 */
     onFinish(fn) {
       if (typeof fn !== 'function') return () => {}
       finishListeners.add(fn)
       return () => { finishListeners.delete(fn) }
+    },
+    /** 等待用户操作订阅（审批/选项出现时）。 */
+    onWait(fn) {
+      if (typeof fn !== 'function') return () => {}
+      waitListeners.add(fn)
+      return () => { waitListeners.delete(fn) }
     },
     /** 账本区间查询：账本面板与对账都走这里，只读。 */
     ledgerQuery(opts) {
@@ -356,21 +476,25 @@ export function createTracker(ctx) {
       const until = Number(o.until) || (Date.now() + 1)
       const limit = Math.max(1, Math.min(100, Number(o.limit) || 10))
       const offset = Math.max(0, Number(o.offset) || 0)
-      const all = ledger.records().filter((r) => (r.endTime || 0) >= since && (r.endTime || 0) < until)
+      const allRecords = enrichRecords()
+      const timeScoped = allRecords.filter((r) => (r.endTime || 0) >= since && (r.endTime || 0) < until)
+      const workspaces = [...new Set(timeScoped.map((r) => r.workspace || '').filter(Boolean))].sort()
+      const all = filterLedgerRecords(allRecords, since, until, o)
       return {
         since, until, offset, limit,
         total: all.length,
         records: all.slice(offset, offset + limit),
         summary: summarizeRecords(all),
+        workspaces,
       }
     },
-    /** 区间导出：一次拉全量（内存上限 1000 条），CSV/JSONL 由浏览器侧拼装。 */
+    /** 区间导出：一次拉全量（当前代 + 两代轮转），支持与 query 相同的筛选。 */
     ledgerExport(opts) {
       const o = opts || {}
       const since = Number(o.since) || 0
       const until = Number(o.until) || (Date.now() + 1)
-      const records = ledger.records().filter((r) => (r.endTime || 0) >= since && (r.endTime || 0) < until)
-      return { since, until, count: records.length, records }
+      const records = filterLedgerRecords(enrichRecords(), since, until, o)
+      return { since, until, count: records.length, records, summary: summarizeRecords(records) }
     },
     /** 标记已读（浏览器展开下拉时调用）。 */
     markRead(at) {
@@ -383,6 +507,7 @@ export function createTracker(ctx) {
     /** 退订会话事件（插件卸载时调用）。 */
     dispose() {
       finishListeners.clear()
+      waitListeners.clear()
       activeSessions.clear()
       completedSessions.length = 0
       while (disposers.length > 0) {

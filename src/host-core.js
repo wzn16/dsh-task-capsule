@@ -43,20 +43,22 @@ export function denied(status, message) {
   return e
 }
 
-/** 不是本机同源来的请求直接拒——在 readBody 之前调用。 */
-export function assertTrustedRequest(req) {
+/** 请求信任门：默认只认回环；allowRemote=true 时允许「同源」的远程 Web（局域网 / Tailscale）。 */
+export function assertTrustedRequest(req, allowRemote = false) {
   const headers = (req && req.headers) || {}
   const host = String(headers.host || '')
   const origin = headers.origin
   const site = String(headers['sec-fetch-site'] || '')
   if (site === 'cross-site') throw denied(403, '跨站请求被拒绝')
-  if (!LOOPBACK_HOST.test(host)) throw denied(403, '非本机 Host 被拒绝')
-  // Origin 必须与本请求 authority 完全一致：只认回环网段会放行同机其它端口的页面
+  const loopback = LOOPBACK_HOST.test(host)
+  if (!loopback && allowRemote !== true) throw denied(403, '非本机 Host 被拒绝')
   if (origin) {
-    if (!LOOPBACK_ORIGIN.test(origin)) throw denied(403, '跨源请求被拒绝')
-    let authority = ''
-    try { authority = new URL(origin).host } catch { throw denied(403, '跨源请求被拒绝') }
-    if (authority !== host) throw denied(403, '跨源请求被拒绝')
+    let parsed = null
+    try { parsed = new URL(origin) } catch { throw denied(403, '跨源请求被拒绝') }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw denied(403, '跨源请求被拒绝')
+    // Origin 必须与本请求 authority 完全一致：不能只认回环网段（会放行同机其它端口的页面）
+    if (parsed.host !== host) throw denied(403, '跨源请求被拒绝')
+    if (!loopback && allowRemote !== true) throw denied(403, '跨源请求被拒绝')
   }
 }
 

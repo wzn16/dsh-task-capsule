@@ -19,9 +19,19 @@ const WANT = [
   ...Object.values(CLIENT_SLOTS).map((v) => ({ kind: '插槽', value: v })),
 ]
 
-const DEFAULT_ASAR = [
-  '/Applications/DeepSeek Harness.app/Contents/Resources/app.asar',
-].find((p) => fs.existsSync(p))
+const RES = '/Applications/DeepSeek Harness.app/Contents/Resources'
+// DSH 0.3.0-rc.4 起桌面端改为 Resources/app 解包目录（不再有 app.asar）；
+// 先找 asar，再找新布局的 @deepseek-ai 包目录。
+function detectDefault() {
+  const asarPath = path.join(RES, 'app.asar')
+  if (fs.existsSync(asarPath)) return { asar: asarPath }
+  const scoped = path.join(RES, 'app', 'dsh', 'node_modules', '@deepseek-ai')
+  if (fs.existsSync(scoped)) return { dir: scoped }
+  const appDir = path.join(RES, 'app')
+  if (fs.existsSync(appDir)) return { dir: appDir }
+  return null
+}
+const DEFAULT_TARGET = detectDefault()
 
 function argOf(flag) {
   const i = process.argv.indexOf(flag)
@@ -66,7 +76,7 @@ function readDir(root) {
   const out = []
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.name === 'node_modules' || e.name === '.git') continue
+      if (e.name === '.git') continue
       const p = path.join(dir, e.name)
       if (e.isDirectory()) walk(p)
       else if (/\.(js|json)$/.test(e.name)) {
@@ -79,23 +89,31 @@ function readDir(root) {
   return out
 }
 
-function hostVersion(asarPath) {
+function hostVersion(target) {
   try {
-    const rt = path.join(path.dirname(asarPath), 'runtime', 'primary-runtime', 'runtime.json')
+    const rt = path.join(path.dirname(target), 'runtime', 'primary-runtime', 'runtime.json')
     return JSON.parse(fs.readFileSync(rt, 'utf8')).desktopVersion
+  } catch { /* 新布局回退到运行时包版本 */ }
+  try {
+    const pkg = target.endsWith('@deepseek-ai')
+      ? path.join(target, 'dsh', 'package.json')
+      : path.join(target, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
+    const j = JSON.parse(fs.readFileSync(pkg, 'utf8'))
+    return (j.name || 'dsh') + '@' + (j.version || '未知版本')
   } catch { return '未知版本' }
 }
 
 const asarArg = argOf('--asar')
 const dirArg = argOf('--dir')
-const asar = asarArg ?? DEFAULT_ASAR
-if (!dirArg && !asar) {
-  console.error('找不到本机 DSH 安装：用 --asar <app.asar> 或 --dir <源码目录> 指定')
+const asar = asarArg ?? (DEFAULT_TARGET && DEFAULT_TARGET.asar)
+const dir = dirArg ?? (DEFAULT_TARGET && DEFAULT_TARGET.dir)
+if (!dir && !asar) {
+  console.error('找不到本机 DSH 安装：用 --asar <app.asar> 或 --dir <源码目录 / @deepseek-ai 包目录> 指定')
   process.exit(2)
 }
 
-const files = dirArg ? readDir(dirArg) : readAsar(asar)
-console.log('宿主：' + (dirArg ? dirArg : asar + '（' + hostVersion(asar) + '）'))
+const files = dir ? readDir(dir) : readAsar(asar)
+console.log('宿主：' + (dir ? dir : asar + '（' + hostVersion(asar) + '）'))
 console.log('扫描 ' + files.length + ' 个文件，核对 ' + WANT.length + ' 个平台符号\n')
 
 let bad = 0

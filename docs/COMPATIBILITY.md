@@ -4,6 +4,7 @@
 
 | DSH 版本 | 结果 | 怎么验的 |
 | --- | --- | --- |
+| 0.3.0-rc.4 | 可用（1.4.0 消费 `uiSession.sessionStatus` 可选共享未读，旧宿主回落） | `node scripts/check-host-symbols.mjs`：自动识别新解包布局（`Resources/app/dsh/node_modules/@deepseek-ai`），7 个符号全命中；smoke / unit 21 条 / gen-locale 全绿；本机热账本持续写入、`open.json` 有活动会话 |
 | 0.2.2-rc.2 | 可用 | `node scripts/check-host-symbols.mjs`：宿主里 7 个平台符号全命中；桌面 profile 实际加载，账本路由探活返回 `ok:true`；`smoke.mjs`、`unit.test.mjs` 15/15、`gen-locale --check` 全绿 |
 | 0.2.x 早于 rc.2 | 未单独回归 | 未跑，不承诺 |
 | 0.1.x | 未验证 | 旧 `locale` 服务缺失时按设计回落中文，但未实际回归 |
@@ -29,4 +30,5 @@ DSH_WEB_BASE=http://127.0.0.1:<port> bash scripts/security-regression.sh   # 路
 
 - 运行时零依赖（`dependencies: {}`），不引入第三方包，宿主升级时不需要 `pnpm install`。
 - 可选依赖 `locale` 服务：缺失时整块回落中文，不影响其它功能。
+- 可选依赖 `uiSession.sessionStatus`（DSH 0.3+）：通过客户端 `ctx.inject(["uiSession","uiSession.sessionStatus"])` 动态接入，缺失时回落到插件自有未读，不进入 `exports.inject` 硬依赖。
 - 浏览器半部是手写 bundle、无构建链，宿主换前端框架时需要人工重写，不会静默失效。

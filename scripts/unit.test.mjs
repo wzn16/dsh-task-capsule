@@ -197,3 +197,141 @@ test('i18n：翻译函数不叫 t，避免被 var 提升静默遮蔽', () => {
   assert.equal(/\bt\("/.test(src), false)
   assert.equal(/\bt\(key\)/.test(src), false)
 })
+
+test('summarizeRecords：会话数、等人耗时、有效耗时与错误分类', () => {
+  const s = ledgerMod.summarizeRecords([
+    { sessionId: 'a', duration: 1000, endReason: 'completed', approvalWaitMs: 200, questionWaitMs: 100 },
+    { sessionId: 'a', duration: 500, endReason: 'error', errorMessage: '403 insufficient_quota' },
+    { sessionId: 'b', duration: 400, endReason: 'error', errorMessage: 'Connection error: ECONNREFUSED' },
+  ])
+  assert.equal(s.count, 3)
+  assert.equal(s.sessions, 2)
+  assert.equal(s.waitMs, 300)
+  assert.equal(s.activeMs, 1600)
+  assert.equal(s.failures, 2)
+  assert.equal(s.errorsByCategory.quota, 1)
+  assert.equal(s.errorsByCategory.network, 1)
+})
+
+test('classifyError：配额/超时/网络/模型/其他', () => {
+  assert.equal(ledgerMod.classifyError('error', '403 insufficient_quota'), 'quota')
+  assert.equal(ledgerMod.classifyError('error', 'pi-ai stream idle timeout after 300000ms'), 'timeout')
+  assert.equal(ledgerMod.classifyError('error', 'Connection error: ECONNREFUSED'), 'network')
+  assert.equal(ledgerMod.classifyError('error', 'Tool call "x": Expected \',\' or \'}\''), 'model')
+  assert.equal(ledgerMod.classifyError('error', 'something odd'), 'other')
+  assert.equal(ledgerMod.classifyError('completed', 'ignored'), '')
+})
+
+test('summarizeSessions：按会话聚合、今日次数、折叠自动消息', () => {
+  const now = new Date(2026, 11, 22, 12, 0, 0).getTime()
+  const today = new Date(2026, 11, 22, 10, 0, 0).getTime()
+  const yday = new Date(2026, 11, 21, 10, 0, 0).getTime()
+  const recs = [
+    { sessionId: 's1', title: '会话一', endTime: yday, duration: 10, endReason: 'completed', recordId: 'r1' },
+    { sessionId: 's1', title: '会话一', endTime: today, duration: 20, endReason: 'error', recordId: 'r2' },
+    { sessionId: 's2', title: 'Agent lead sent a message: x', endTime: today, duration: 5, endReason: 'completed', recordId: 'r3' },
+  ]
+  const grouped = ledgerMod.summarizeSessions(recs, now, true)
+  assert.equal(grouped.length, 1)
+  assert.equal(grouped[0].sessionId, 's1')
+  assert.equal(grouped[0].totalRuns, 2)
+  assert.equal(grouped[0].todayRuns, 1)
+  assert.equal(grouped[0].lastEndTime, today)
+  assert.equal(grouped[0].lastEndReason, 'error')
+  assert.equal(ledgerMod.summarizeSessions(recs, now, false).length, 2)
+})
+
+test('账本：读回轮转代，追加后不再掉到 1000 条', () => {
+  const dir = isolate()
+  const paths = ledgerMod.ledgerPaths()
+  fs.mkdirSync(paths.dir, { recursive: true })
+  const line = (id, t) => JSON.stringify({ schemaVersion: 1, sessionId: id, endTime: t, title: id, endReason: 'completed' }) + '\n'
+  fs.writeFileSync(paths.ledger, line('main1', 3000) + line('main2', 4000))
+  fs.writeFileSync(paths.rotated, line('rot1', 1000) + line('rot2', 2000))
+  const l = ledgerMod.createLedger({ log: { warn() {}, error() {} } })
+  l.load()
+  assert.equal(l.stats().stored, 4)
+  l.append({ sessionId: 'new', endTime: 5000, title: 'new', duration: 1, endReason: 'completed' })
+  assert.equal(l.stats().stored, 5)
+  assert.deepEqual(l.records().map((r) => r.title), ['new', 'main2', 'main1', 'rot2', 'rot1'])
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('账本：达到条数上限整代轮转，保留两代', () => {
+  const dir = isolate()
+  const paths = ledgerMod.ledgerPaths()
+  fs.mkdirSync(paths.dir, { recursive: true })
+  let txt = ''
+  for (let i = 0; i < 100; i++) txt += JSON.stringify({ schemaVersion: 1, sessionId: 's' + i, endTime: 1000 + i, title: 't' + i, endReason: 'completed' }) + '\n'
+  fs.writeFileSync(paths.ledger, txt)
+  const l = ledgerMod.createLedger({ log: { warn() {}, error() {} }, getRetention: () => ({ ledgerMaxRecords: 100, ledgerMaxBytes: 8 * 1024 * 1024 }) })
+  l.load()
+  l.append({ sessionId: 'n', endTime: 9999, title: 'new', duration: 1, endReason: 'completed' })
+  assert.ok(fs.existsSync(paths.rotated), '满一代应轮转到 ledger.1')
+  assert.equal(l.stats().stored, 101)
+  assert.equal(l.stats().currentCount, 1)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('信任门：默认拒绝远程；显式 allowRemote 时只放行同源', () => {
+  const remote = { headers: { host: '192.168.1.9:64874', origin: 'http://192.168.1.9:64874', 'sec-fetch-site': 'same-origin' } }
+  assert.throws(() => core.assertTrustedRequest(remote), /非本机 Host/)
+  assert.doesNotThrow(() => core.assertTrustedRequest(remote, true))
+  const cross = { headers: { host: '192.168.1.9:64874', origin: 'http://evil.example', 'sec-fetch-site': 'same-site' } }
+  assert.throws(() => core.assertTrustedRequest(cross, true), /跨源请求/)
+})
+
+test('配置：webhook 默认关闭，URL 只接受 http(s)，类型白名单', async () => {
+  const dir = isolate()
+  const cfg = await import('../src/config.js')
+  const c0 = cfg.readConfig({})
+  assert.equal(c0.webhookEnabled, false)
+  assert.equal(c0.showReplyPreview, false)
+  const c1 = cfg.updateConfig({}, { webhookEnabled: true, webhookUrl: 'javascript:alert(1)', webhookType: 'evil', ledgerMaxRecords: 1 })
+  assert.equal(c1.webhookUrl, '')
+  assert.equal(c1.webhookType, 'auto')
+  assert.equal(c1.ledgerMaxRecords, 100)
+  const c2 = cfg.updateConfig({}, { webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', webhookType: 'dingtalk', showReplyPreview: true })
+  assert.ok(c2.webhookUrl.includes('dingtalk'))
+  assert.equal(c2.webhookType, 'dingtalk')
+  assert.equal(c2.showReplyPreview, true)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('webhook：按类型生成钉钉/飞书/ntfy/通用载荷', async () => {
+  const wh = await import('../features/webhook/host.js')
+  const calls = []
+  const oldFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, text: async () => 'ok' } }
+  try {
+    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', webhookType: 'auto' }, 'T', 'B')
+    assert.equal(JSON.parse(calls[0].init.body).msgtype, 'text')
+    assert.ok(JSON.parse(calls[0].init.body).text.content.includes('T\nB'))
+    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/x', webhookType: 'auto' }, 'T', 'B')
+    assert.equal(JSON.parse(calls[1].init.body).msg_type, 'text')
+    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://ntfy.sh/mytopic', webhookType: 'auto' }, 'T', 'B')
+    assert.equal(calls[2].init.body, 'T\nB')
+    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://example.test/hook', webhookType: 'auto' }, 'T', 'B')
+    assert.equal(JSON.parse(calls[3].init.body).title, 'T')
+    const skipped = await wh.sendWebhookMessage({ webhookEnabled: false, webhookUrl: 'https://example.test/hook' }, 'T', 'B')
+    assert.equal(skipped.skipped, true)
+  } finally { globalThis.fetch = oldFetch }
+})
+
+test('账本：整卷损坏进入只读降级并给出 corruption 记录', () => {
+  const dir = isolate()
+  const paths = ledgerMod.ledgerPaths()
+  fs.mkdirSync(paths.dir, { recursive: true })
+  const bad = 'not json at all\n{broken\n'
+  fs.writeFileSync(paths.ledger, bad)
+  const l = ledgerMod.createLedger({ log: { warn() {}, error() {} } })
+  l.load()
+  const s = l.stats()
+  assert.equal(s.readOnly, true)
+  assert.equal(s.readOnlyReason, 'corrupt')
+  assert.equal(s.corruption.length, 1)
+  assert.equal(s.corruption[0].file, 'ledger.jsonl')
+  l.append({ sessionId: 'x', endTime: 1, title: 'x', duration: 1, endReason: 'completed' })
+  assert.equal(fs.readFileSync(paths.ledger, 'utf8'), bad, '整卷损坏时不覆盖文件')
+  fs.rmSync(dir, { recursive: true, force: true })
+})

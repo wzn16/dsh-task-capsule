@@ -9,6 +9,7 @@ import { createTracker } from './src/task-track.js'
 import { setupRunstate } from './features/runstate/host.js'
 import { setupNotify } from './features/notify/host.js'
 import { setupLedger } from './features/ledger/host.js'
+import { setupWebhook } from './features/webhook/host.js'
 import { SERVICES, checkServices } from './src/platform.js'
 
 export const name = 'dsh-task-capsule'
@@ -32,8 +33,9 @@ export function apply(ctx) {
   disposers.push(setupRunstate(ctx, tracker))
   disposers.push(setupNotify(ctx, tracker))
   disposers.push(setupLedger(ctx, tracker))
+  disposers.push(setupWebhook(ctx, tracker))
 
-  console.log('[dsh-task-capsule] host half loaded; features: runstate, notify')
+  console.log('[dsh-task-capsule] host half loaded; features: runstate, notify, webhook')
 
   // 插件卸载/更新时兜底清理
   ctx.effect(() => () => {

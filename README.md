@@ -17,7 +17,7 @@ DSH 原生会告诉你「这个会话现在是什么状态」，但不会留下�
 | 切走 20 分钟回来 | 不知道跑完没，可能白等或重复发起 | 胶囊显示「N 个任务 · 耗时」，点开看明细 |
 | 离开时任务结束 | 完全静默，回来零痕迹 | 回来看到一张聚合卡「离开期间 3 个任务结束」，一次提示音 |
 | 工具等你批准 / 选项等你拍板 | 会话就那么停着 | 页内卡 + 提示音 +（可选）系统通知 |
-| 想知道今天跑了什么 | 只能翻聊天记录 | 账本面板：按天汇总、逐条详情、导出 CSV/JSONL |
+| 想知道今天跑了什么 | 只能翻聊天记录 | 账本面板：按天/近7天/近30天汇总、搜索、只看没跑成、错误归类、导出 CSV/JSONL |
 
 ## 长什么样
 
@@ -34,7 +34,7 @@ DSH 原生会告诉你「这个会话现在是什么状态」，但不会留下�
 - **账本优先，提醒其次**：收尾记录先落盘（`ledger.jsonl`），再谈弹不弹。提醒链路受浏览器节流与焦点语义支配、修不好；记录链路不可靠只是"没写盘"。
 - **默认安静**：页面可见且有焦点、记录在 10 秒内结束时，只记未读，不弹卡不响铃。真正打断你的只有两件事——你不在窗口前，或者有东西在等你操作。
 - **失败与中断分开算**：宿主重启/崩溃补出来的记录标「中断恢复」，用户主动关掉会话标「已关闭」，都不进「没跑成」。否则重启几次，汇总就没意义了。
-- **审批和选项等待都记账**：`approvalWaitMs` 是原生不给的数据——今天有多少时间花在等批准上，账本说得清。
+- **审批和选项等待都记账**：`approvalWaitMs` / `questionWaitMs` 连同收尾时未决的等待一起落账，账本说得清多少时间花在等人上。
 
 ## 怎么工作
 
@@ -86,6 +86,14 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 | 前台时也推系统通知 | 关 | 默认仅后台推送；开启后不分前后台 |
 | 完成卡只弹主窗口 | 关 | 多窗口时完成/出错卡只由主窗口弹出（待确认、待选择不受影响） |
 | 卡片停留时长 | 8 秒 | 5 / 8 / 15 / 30 秒与「常驻」；配置值是毫秒，0 = 常驻 |
+| 等待批准 / 等待选项音色 | 不同 | 等待批准为低沉双音，等待选项为清亮单音；被回答后对应提示卡自动撤回 |
+| 允许远程 Web 访问插件接口 | 关 | 默认只认本机回环；开启后允许同源（Origin = Host）的局域网 / Tailscale / 手机页面调用插件路由，请确保入口有登录保护 |
+| 下拉折叠自动消息会话 | 开 | 隐藏 `Agent lead sent a message...` 这类子代理/自动消息会话；账本仍保留原始记录 |
+| 账本保留规模 | 5,000 条 / 8 MB | 当前代 + 两代轮转（`ledger.jsonl` / `ledger.1.jsonl` / `ledger.2.jsonl`），各自受上限约束，到上限整代搬迁；设置页另有 1,000 条/2 MB 与 20,000 条/32 MB 档 |
+| 完成卡显示回复首行 | 关 | 开启后才把助手回复首行（≤120 字）写入 `replyPreview` 并用于通知/推送；关闭时账本不存助手正文 |
+| 宿主侧 webhook | 关 | 支持钉钉机器人 / 飞书机器人 / ntfy / 通用 JSON；完成、出错、等待批准、等待选择都会推送；URL 含 token 只存本机、不写日志 |
+| 官方 sessionStatus 共享未读 | 自动 | 0.3+ 宿主有 `uiSession.sessionStatus` 时用它显示未读并停止“展开全部已读”；旧宿主回落插件自有已读水位，不增加硬依赖 |
+| 账本按项目筛选 | 自动 | tracker 从 `sessionQuery.listSessions()` 的 `header.cwd` 取项目并回填旧记录；面板下拉筛项目，查询接口支持 `workspace` / `__none__` |
 
 ## 数据落盘
 
@@ -93,34 +101,43 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 
 | 文件 | 内容 | 写入方式 |
 | --- | --- | --- |
-| `ledger.jsonl` | 已结束任务，一行一条，1000 条 / 2MB 封顶后轮转 | 追加写 |
-| `ledger.1.jsonl` | 轮转后的上一代 | 轮转时改名 |
+| `ledger.jsonl` | 当前代已结束运行，一行一条；达到配置的条数/字节上限时整代轮转 | 追加写 |
+| `ledger.1.jsonl` / `ledger.2.jsonl` | 轮转后的前两代；加载、查询、导出都会一起读取并去重 | 轮转时整体改名 |
 | `open.json` | 运行中任务快照（5 秒节流） | 原子重写 |
 | `meta.json` | 已读位与计数 | 原子重写 |
 
-崩溃或强杀后重启，`open.json` 里挂着的任务会补成一条「中断」记录，结束时间取最后活动时刻，不伪造。删掉整个目录即回到初始状态。字段定义见 [docs/FIELDS.md](docs/FIELDS.md)。
+默认每代 5,000 条 / 8 MB，保留当前代 + 两代轮转；保留档位可在设置页「账本与数据」切换。重启后不会再把内存裁到 1000 条，也不会把轮转代藏在磁盘里查不到。崩溃或强杀后重启，`open.json` 里挂着的任务会补成一条「中断」记录，结束时间取最后活动时刻，不伪造。删掉整个目录即回到初始状态。字段定义见 [docs/FIELDS.md](docs/FIELDS.md)。
 
 ## 插件间只读查询
 
 ```sh
-# 区间查询：当页记录 + 区间汇总
+# 区间查询：当页记录 + 区间汇总；query 可匹配标题/会话/模型，onlyFail 只看没跑成，model 按模型筛选
 curl -s -X POST http://127.0.0.1:<port>/dsh-task-capsule/ledger/query \
-  -H 'content-type: application/json' -d '{"since":0,"limit":50,"offset":0}'
+  -H 'content-type: application/json' -d '{"since":0,"limit":50,"offset":0,"query":"","onlyFail":false}'
 
-# 区间导出
+# 区间导出（当前代 + 两代轮转，支持同 query/onlyFail/model 筛选）
 curl -s -X POST http://127.0.0.1:<port>/dsh-task-capsule/ledger/export \
   -H 'content-type: application/json' -d '{"since":0}'
 ```
 
-只接受本机回环 + 同源请求，只读、无副作用。字段字典与兼容承诺见 [docs/FIELDS.md](docs/FIELDS.md)。
+默认只接受本机回环 + 同源请求；设置页开启「允许远程 Web 访问插件接口」后放行同源的非回环访问。只读、无副作用。字段字典与兼容承诺见 [docs/FIELDS.md](docs/FIELDS.md)。
+
+## 账本自愈
+
+账本整卷损坏时插件进入只读降级（不覆盖坏文件），设置页账本区会提示。到插件目录执行：
+
+```sh
+node scripts/repair-ledger.mjs --dry-run   # 先只体检：每代可保留多少条、坏多少行
+node scripts/repair-ledger.mjs             # 备份原文件为 .corrupt-<时间戳>，只保留可解析记录重写
+```
 
 ## 已知限制
 
 - **只在 DSH 页面打开时有效**：插件跑在渲染进程里，不是后台守护进程。
 - **后台可能迟到**：页面隐藏时浏览器节流定时器，提醒最长延迟到分钟级；记录不丢。
 - **多窗口**：提示音与系统通知只由一个窗口发出（本地租约选主），页内卡片默认各窗口各一份，可开「完成卡只弹主窗口」。
-- **只接受本机回环访问**：用局域网 IP、手机或 tailscale 打开 Web GUI 时，胶囊与通知失效。
-- **下拉只显示最近 20 条**：账本保留 1000 条 / 2MB，更早的在面板里翻或直接导文件。
+- **远程访问默认关闭**：用局域网 IP、手机或 tailscale 打开 Web GUI 时默认失效；在设置页开启「允许远程 Web 访问插件接口」后，同源请求可用，仍需入口自身有登录保护。
+- **下拉空闲时按会话聚合、最多显示 8 行**：同一会话只显示最近一次运行结果、时间与今日次数；完整流水与更早历史在账本面板翻页、搜索或导出。
 - **配置不在 DSH 设置里**：落盘在 `~/.dsh/dsh-task-capsule.notify.json`，删掉即回默认。
 
 ## 版本与更新
@@ -158,7 +175,7 @@ node scripts/gen-locale.mjs --check                                        # loc
 DSH_WEB_BASE=http://127.0.0.1:<port> bash scripts/security-regression.sh   # 路由信任门 4 条断言
 ```
 
-结构：`index.js`（Host 入口）、`src/task-track.js`（追踪器）、`src/ledger.js`（账本）、`src/platform.js`（平台符号）、`features/*`（只读路由）、`client.js`（浏览器半部，手写 bundle 无构建链）。
+结构：`index.js`（Host 入口）、`src/task-track.js`（追踪器）、`src/ledger.js`（账本）、`src/config.js`（共享配置）、`src/platform.js`（平台符号）、`features/*`（只读路由 + webhook）、`scripts/repair-ledger.mjs`（账本自愈）、`client.js`（浏览器半部，手写 bundle 无构建链；可选消费官方 sessionStatus）。
 
 ## License
 
