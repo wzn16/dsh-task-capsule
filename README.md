@@ -2,7 +2,7 @@
 
 **dsh-task-capsule** — a ledger for your DeepSeek Harness sessions: what each one ran, how long it took, whether it failed or was interrupted, and how much time went into waiting for approvals. One alert when you step away with something finished or waiting.
 
-Zero runtime dependencies · MIT · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Compatibility](docs/COMPATIBILITY.md)
+[![npm version](https://img.shields.io/npm/v/dsh-task-capsule.svg)](https://www.npmjs.com/package/dsh-task-capsule) · Zero runtime dependencies · MIT · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 ---
 
@@ -44,7 +44,17 @@ DSH 原生会告诉你「这个会话现在是什么状态」，但不会留下�
 
 ## 安装
 
-克隆之后走面板装，面板会自己登记 bundle：
+### 方式一：npm（推荐）
+
+在 **插件 → 添加插件** 输入 `dsh-task-capsule`；或者用 CLI：
+
+```sh
+dsh plugin --profile desktop add dsh-task-capsule
+```
+
+> 刚发布的版本 24 小时内，pnpm 可能仍解析到上一版；要立刻试新版本请写明确版本号，例如 `dsh-task-capsule@1.4.1`。
+
+### 方式二：从源码安装
 
 ```sh
 git clone https://github.com/wzn16/dsh-task-capsule.git
@@ -53,7 +63,7 @@ git clone https://github.com/wzn16/dsh-task-capsule.git
 然后在 **插件 → 添加插件** 里选这个目录，**完全退出并重启 DSH Desktop**（刷新浏览器不够）。
 
 <details>
-<summary>CLI 装法 / 手动兜底</summary>
+<summary>源码 CLI 兜底</summary>
 
 ```sh
 cd ~/工作/code/dsh-task-capsule && PLUGIN_DIR="$(pwd)"   # 换成你的克隆路径
@@ -65,7 +75,7 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 **`pnpm add` 不会替你写 `dsh.profile.bundles`**，缺的那行得手补；面板安装才会自动登记。
 </details>
 
-**装完确认**（三条都要满足）：① 设置页出现「任务胶囊」分区；② 会话 header 右侧出现任务胶囊；③ 应用日志出现 `[dsh-task-capsule] host half loaded; features: runstate, notify`。
+**装完确认**（三条都要满足）：① 设置页出现「任务胶囊」分区；② 会话 header 右侧出现任务胶囊；③ 应用日志出现 `[dsh-task-capsule] host half loaded; features: runstate, notify, webhook`。
 
 **兼容性**：实测版本、依赖面与升级后自查命令见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。宿主 API 有过漂移（settings 门面拒写、slot 名变更），升级 DSH 后请重跑自查；插件加载失败会在日志里明确报出缺哪个服务。
 
@@ -80,7 +90,7 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 | 异常通知 | 开 | 任务出错 / 中止 / 受阻时弹卡 |
 | 需确认通知 | 开 | 工具等待批准时提醒 |
 | 选项提醒 | 开 | DSH 弹选项选择（`ask_user_question`）等你拍板时提醒 |
-| 提示音 | 开 | WebAudio 合成，无音频文件；等待确认与选项固定单音 |
+| 提示音 | 开 | WebAudio 合成，无音频文件；等待批准与等待选项使用不同音色 |
 | 完成提示音音效 | chime | chime（双音）/ ding（单音） |
 | 浏览器系统通知 | 关 | Electron 内为系统级通知（macOS 通知中心 / Windows Toast） |
 | 前台时也推系统通知 | 关 | 默认仅后台推送；开启后不分前后台 |

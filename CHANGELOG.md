@@ -2,6 +2,14 @@
 
 版本以 `package.json` 为准；破坏性变更留到 2.0（见 [ROADMAP](ROADMAP.md)）。
 
+## 1.4.1
+
+文档与发布元数据更新（无代码行为变更）。
+
+- npm 安装成为 README 首选方式（插件面板输入 `dsh-task-capsule` 或 `dsh plugin --profile desktop add dsh-task-capsule`，刚发布 24h 内建议带明确版本号）；源码安装保留为折叠兜底。
+- `package.json` 描述更新为「任务胶囊 + 任务账本 + 等待统计 + 通知/webhook」，npm 与市场条目展示同步。
+- README 补 npm 版本徽章，修正提示音音色说明；ROADMAP 勾选 npm 发布、项目筛选与账本自愈。
+
 ## 1.4.0
 
 1.4 生态衔接：按 DSH 0.3+ 新客户端方法补齐可选项，旧宿主保持回落。

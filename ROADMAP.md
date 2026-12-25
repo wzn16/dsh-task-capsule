@@ -8,7 +8,7 @@
 - [x] **详情文档**：`docs/DETAIL.md` 作为插件详情页正文（功能、用法、已知限制），比 README 短。
 - [x] **英文首屏**：README 开头补一段英文，官方与海外用户第一屏就能判断它是什么。
 - [x] **升级不踩空**：`scripts/check-host-symbols.mjs` 扫宿主 asar 核对平台符号；配套 `docs/COMPATIBILITY.md`。
-- [ ] **npm 发布**：让插件面板 / 市场能按包名安装，不再依赖 `git clone` + 手补 `dsh.profile.bundles`。当前阻塞在作者 npm 账号注册，包名 `dsh-task-capsule` 已确认未被占用。
+- [x] **npm 发布**：`dsh-task-capsule` 已在 npm 上线（1.4.0 首发，1.4.1 补全 README 的 npm 安装说明与包描述）；插件面板 / 市场可按包名安装。
 - [ ] **`engines.dsh`（暂缓）**：实测 semver 的 prerelease 规则会把 `0.2.2-rc.2` 判成不满足 `>=0.2.0-0`（只认同元组的 `>=0.2.2-0`），而当前可用版本恰好是 rc。宁可先不写 engines，把实测区间放 `docs/COMPATIBILITY.md`，避免把能用的人挡在门外；等宿主出正式版再回来加。
 
 ## 1.3 — 账本可用性（v1.3.0 已落地大部分）
@@ -17,9 +17,9 @@
 - [x] 保留策略挪进设置页：1,000/2 MB、5,000/8 MB、20,000/32 MB；当前代 + 两代轮转。
 - [x] 账本读回轮转代并去重；不再出现重启后 2,931 条、写入一条变 1,000 条的口径漂移。
 - [x] 错误归类、选项/未决等待、runTurns 与汇总 sessions/activeMs 落账展示。
-- [ ] 项目维度筛选（需要宿主提供会话工作区元数据）。
+- [x] 项目维度筛选（sessionQuery.listSessions header.cwd 回填 + workspace 分面）。
 - [ ] 导出可勾选列（现在 CSV 为固定列，已扩充新字段）。
-- [ ] 账本文件整卷损坏时的可执行自愈引导（目前坏行跳过 + 备份保留）。
+- [x] 账本文件整卷损坏时的可执行自愈引导（只读降级 + scripts/repair-ledger.mjs）。
 
 ## 1.4 — 生态衔接（v1.4.0 已落地）
 
