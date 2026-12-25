@@ -12,6 +12,8 @@
 - **官方共享未读**：0.3+ 宿主自动消费 `uiSession.sessionStatus` 的 completionUnread；旧宿主回落自有未读水位。
 - **外部推送**：可选宿主侧 webhook（钉钉/飞书/ntfy/通用 JSON），页面关闭但宿主仍在运行时也能推送完成、出错与等待事件。
 - **账本自愈**：整卷损坏时只读降级并提示；`node scripts/repair-ledger.mjs --dry-run` 体检，去掉 `--dry-run` 备份后修复。
+- **通知收件箱**：结构化持久通知（来源/级别/动作/已读确认/投递状态），任务、等待、每日摘要与外部插件通知统一回看；webhook 失败可在收件箱重试。
+- **每日摘要与插件投递**：账本生成昨日摘要非会话通知；`POST /dsh-task-capsule/inbox/publish` 供其它插件投递，带来源白名单、限流与载荷校验。字段与治理见 `docs/NOTIFICATIONS.md`。
 
 ## 怎么用
 

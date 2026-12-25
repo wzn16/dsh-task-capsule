@@ -104,6 +104,11 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 | 宿主侧 webhook | 关 | 支持钉钉机器人 / 飞书机器人 / ntfy / 通用 JSON；完成、出错、等待批准、等待选择都会推送；URL 含 token 只存本机、不写日志 |
 | 官方 sessionStatus 共享未读 | 自动 | 0.3+ 宿主有 `uiSession.sessionStatus` 时用它显示未读并停止“展开全部已读”；旧宿主回落插件自有已读水位，不增加硬依赖 |
 | 账本按项目筛选 | 自动 | tracker 从 `sessionQuery.listSessions()` 的 `header.cwd` 取项目并回填旧记录；面板下拉筛项目，查询接口支持 `workspace` / `__none__` |
+| 持久通知收件箱 | 开 | 任务完成/出错、等待操作、每日摘要与外部插件通知写入结构化收件箱；支持已读/确认、来源、级别、动作与 webhook 投递状态 |
+| 每日任务摘要 | 开 | 宿主启动后（默认 8:00 之后）从账本补算昨日摘要并生成一条非会话通知；每 30 分钟检查跨天，无需后台守护进程 |
+| 摘要生成时间 | 8 时 | 设置页可选 0/6/8/9/12/18/22 时 |
+| 允许其它插件投递通知 | 开 | 开放 `POST /dsh-task-capsule/inbox/publish`；校验来源/长度/动作，20 条/分钟/来源限流，`task-capsule/` 命名空间保留 |
+| 投递来源白名单 | 空 | 逗号分隔的来源名；留空允许任意合法本地来源 |
 
 ## 数据落盘
 
@@ -115,6 +120,7 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 | `ledger.1.jsonl` / `ledger.2.jsonl` | 轮转后的前两代；加载、查询、导出都会一起读取并去重 | 轮转时整体改名 |
 | `open.json` | 运行中任务快照（5 秒节流） | 原子重写 |
 | `meta.json` | 已读位与计数 | 原子重写 |
+| `notifications.jsonl` | 结构化通知收件箱（任务/等待/摘要/插件），1000 条 / 2 MB 上限，原子重写 | 宿主内存 + 落盘，多窗口共享已读/确认 |
 
 默认每代 5,000 条 / 8 MB，保留当前代 + 两代轮转；保留档位可在设置页「账本与数据」切换。重启后不会再把内存裁到 1000 条，也不会把轮转代藏在磁盘里查不到。崩溃或强杀后重启，`open.json` 里挂着的任务会补成一条「中断」记录，结束时间取最后活动时刻，不伪造。删掉整个目录即回到初始状态。字段定义见 [docs/FIELDS.md](docs/FIELDS.md)。
 
@@ -131,6 +137,24 @@ curl -s -X POST http://127.0.0.1:<port>/dsh-task-capsule/ledger/export \
 ```
 
 默认只接受本机回环 + 同源请求；设置页开启「允许远程 Web 访问插件接口」后放行同源的非回环访问。只读、无副作用。字段字典与兼容承诺见 [docs/FIELDS.md](docs/FIELDS.md)。
+
+## 通知收件箱与插件投递
+
+- **收件箱**：设置页「通知收件箱」面板查看历史、未读数、全部/只看未读、全部已读、单条确认与动作按钮（打开会话 / 打开账本 / 打开只读 URL）；webhook 投递失败可点「重试」。详细字段见 [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md)。
+- **非会话通知**：每日任务摘要由账本生成（运行数、会话数、累计历时、等人耗时、失败构成、最久任务），属于不绑定会话的通知。
+- **其它插件发布通知**：
+
+```sh
+curl -s -X POST http://127.0.0.1:<port>/dsh-task-capsule/inbox/publish \
+  -H 'content-type: application/json' -d '{
+    "source":"dsh-mnemon","dedupeKey":"sync:2026-12-25",
+    "kind":"plugin","level":"info",
+    "title":"记忆库同步完成","body":"新增 12 条，冲突 0 条"
+  }'
+```
+
+- **收件箱 API**：`/dsh-task-capsule/inbox/query`、`/read`、`/ack`、`/retry-webhook`；默认只认本机回环 + 同源，开启远程访问后放行同源远程请求。
+- **治理**：来源白名单、保留 `task-capsule/` 命名空间、20 条/分钟/来源限流、标题/正文长度限制、动作类型与 URL 协议白名单；同 `source + dedupeKey` 替换并置顶。通知不进入提示词、会话日志或模型上下文。
 
 ## 账本自愈
 
@@ -185,7 +209,7 @@ node scripts/gen-locale.mjs --check                                        # loc
 DSH_WEB_BASE=http://127.0.0.1:<port> bash scripts/security-regression.sh   # 路由信任门 4 条断言
 ```
 
-结构：`index.js`（Host 入口）、`src/task-track.js`（追踪器）、`src/ledger.js`（账本）、`src/config.js`（共享配置）、`src/platform.js`（平台符号）、`features/*`（只读路由 + webhook）、`scripts/repair-ledger.mjs`（账本自愈）、`client.js`（浏览器半部，手写 bundle 无构建链；可选消费官方 sessionStatus）。
+结构：`index.js`（Host 入口）、`src/task-track.js`（追踪器）、`src/ledger.js`（账本）、`src/config.js`（共享配置）、`src/platform.js`（平台符号）、`features/*`（只读路由 + webhook + inbox）、`src/inbox.js`（通知收件箱存储）、`scripts/repair-ledger.mjs`（账本自愈）、`client.js`（浏览器半部，手写 bundle 无构建链；可选消费官方 sessionStatus）。
 
 ## License
 

@@ -74,6 +74,27 @@ window.__ModuleLoader__.load({
 				"error.other": "其他错误",
 				"error.quota": "配额/限流",
 				"error.timeout": "超时",
+				"inbox.ack": "确认",
+				"inbox.acked": "已确认",
+				"inbox.all": "全部",
+				"inbox.allRead": "全部已读",
+				"inbox.delivery": "推送",
+				"inbox.deliveryFailed": "推送失败",
+				"inbox.deliveryPending": "推送中…",
+				"inbox.deliverySent": "已推送",
+				"inbox.empty": "还没有通知。",
+				"inbox.loadFailed": "读取通知失败：",
+				"inbox.marking": "正在更新…",
+				"inbox.read": "已读",
+				"inbox.refresh": "刷新",
+				"inbox.retry": "重试",
+				"inbox.retryDone": "已重新提交",
+				"inbox.retryFailed": "重试失败：",
+				"inbox.retrying": "重试中…",
+				"inbox.sourcePrefix": "来源：",
+				"inbox.title": "通知收件箱",
+				"inbox.unreadOnly": "只看未读",
+				"inbox.unreadSuffix": " 条未读",
 				"ledger.chipConfirm": "等确认 ",
 				"ledger.chipFail": "失败 ",
 				"ledger.chipInterrupted": "中断 ",
@@ -152,6 +173,9 @@ window.__ModuleLoader__.load({
 				"settings.allowRemote": "允许远程 Web 访问插件接口",
 				"settings.allowRemoteDesc": "默认只认本机回环。开启后允许同源（Origin 与 Host 一致）的局域网 / Tailscale / 手机页面使用胶囊与通知；请确保访问入口有登录保护",
 				"settings.cardDuration": "卡片停留时长",
+				"settings.digestEnabled": "每日任务摘要",
+				"settings.digestEnabledDesc": "宿主运行时生成昨日任务摘要通知（运行数、耗时、失败、等人）；启动后补发，不需要后台守护进程",
+				"settings.digestHour": "摘要生成时间（时）",
 				"settings.duration15s": "15 秒",
 				"settings.duration30s": "30 秒",
 				"settings.duration5s": "5 秒",
@@ -161,6 +185,8 @@ window.__ModuleLoader__.load({
 				"settings.foregroundDesc": "默认仅页面在后台时推送；开启后任务结束/等待确认时不分前后台都推",
 				"settings.hideAutomated": "下拉折叠自动消息会话",
 				"settings.hideAutomatedDesc": "隐藏 “Agent lead sent a message” 这类子代理/自动会话；账本与统计仍保留原始记录",
+				"settings.inboxEnabled": "持久通知收件箱",
+				"settings.inboxEnabledDesc": "任务完成/出错、等待操作与每日摘要写入本地通知历史，晚点回来也能回看；不进入提示词与会话日志",
 				"settings.intro1": "会话 header 任务胶囊、完成/出错/等待时的提醒卡、按会话汇总的任务账本。",
 				"settings.intro2": "提醒只在你不在窗口前时发出；token 统计交给 DSH 自带会话统计条。",
 				"settings.ledgerLarge": "长期：20,000 条 / 32 MB",
@@ -194,9 +220,15 @@ window.__ModuleLoader__.load({
 				"settings.presetStandardDesc": "离开窗口时提醒一次；正看着屏幕时不打扰。",
 				"settings.presetWatch": "看护",
 				"settings.presetWatchDesc": "全部提醒，系统通知常开，卡片常驻到手动关闭。",
+				"settings.publishAllowlist": "投递来源白名单",
+				"settings.publishAllowlistDesc": "逗号分隔的插件来源名；留空允许任意合法本地来源，例如 dsh-mnemon,dsh-taskboard",
+				"settings.publishAllowlistPh": "留空 = 不限制；如 dsh-mnemon,dsh-taskboard",
+				"settings.publishEnabled": "允许其它插件投递通知",
+				"settings.publishEnabledDesc": "开放本地 /dsh-task-capsule/inbox/publish 接口；校验来源/长度/动作，同来源同 dedupeKey 替换、20 条/分钟限流，task-capsule/ 命名空间保留",
 				"settings.sectionChannels": "外部推送（webhook）",
 				"settings.sectionData": "账本与数据",
 				"settings.sectionHow": "怎么提醒",
+				"settings.sectionInbox": "通知收件箱与投递",
 				"settings.sectionIntensity": "提醒强度",
 				"settings.sectionWhat": "提醒什么",
 				"settings.showReplyPreview": "完成卡显示回复首行",
@@ -284,6 +316,27 @@ window.__ModuleLoader__.load({
 				"error.other": "Other",
 				"error.quota": "Quota/rate limit",
 				"error.timeout": "Timeout",
+				"inbox.ack": "Acknowledge",
+				"inbox.acked": "Acknowledged",
+				"inbox.all": "All",
+				"inbox.allRead": "Mark all read",
+				"inbox.delivery": "Push",
+				"inbox.deliveryFailed": "Failed",
+				"inbox.deliveryPending": "Sending…",
+				"inbox.deliverySent": "Sent",
+				"inbox.empty": "No notifications yet.",
+				"inbox.loadFailed": "Failed to load notifications: ",
+				"inbox.marking": "Updating…",
+				"inbox.read": "Read",
+				"inbox.refresh": "Refresh",
+				"inbox.retry": "Retry",
+				"inbox.retryDone": "Resubmitted",
+				"inbox.retryFailed": "Retry failed: ",
+				"inbox.retrying": "Retrying…",
+				"inbox.sourcePrefix": "Source: ",
+				"inbox.title": "Notification inbox",
+				"inbox.unreadOnly": "Unread only",
+				"inbox.unreadSuffix": " unread",
 				"ledger.chipConfirm": "Awaiting ",
 				"ledger.chipFail": "Failed: ",
 				"ledger.chipInterrupted": "Interrupted: ",
@@ -362,6 +415,9 @@ window.__ModuleLoader__.load({
 				"settings.allowRemote": "Allow remote web access to plugin routes",
 				"settings.allowRemoteDesc": "Loopback only by default. When on, same-origin LAN / Tailscale / mobile pages may use the capsule and alerts; keep the entry point protected by login",
 				"settings.cardDuration": "Card duration",
+				"settings.digestEnabled": "Daily task digest",
+				"settings.digestEnabledDesc": "While the DSH host runs, produce a yesterday summary notification (runs, duration, failures, waiting time); backfilled after startup, no background daemon",
+				"settings.digestHour": "Digest hour",
 				"settings.duration15s": "15 s",
 				"settings.duration30s": "30 s",
 				"settings.duration5s": "5 s",
@@ -371,6 +427,8 @@ window.__ModuleLoader__.load({
 				"settings.foregroundDesc": "By default only while the page is in the background; when on, it also notifies while you are watching",
 				"settings.hideAutomated": "Collapse automated-message sessions",
 				"settings.hideAutomatedDesc": "Hide subagent/automation sessions titled “Agent lead sent a message”; the ledger keeps the raw records",
+				"settings.inboxEnabled": "Persistent notification inbox",
+				"settings.inboxEnabledDesc": "Task completion/errors, waiting interactions and daily digest are kept as local notification history; they never enter prompts or session logs",
 				"settings.intro1": "A task capsule in the session header, alert cards on completion/error/waiting, and a session-grouped task ledger.",
 				"settings.intro2": "Alerts only fire while you are away from the window; token counting stays with the DSH stats bar.",
 				"settings.ledgerLarge": "Long-term: 20,000 records / 32 MB",
@@ -404,9 +462,15 @@ window.__ModuleLoader__.load({
 				"settings.presetStandardDesc": "Alert once when you leave the window; stay quiet while you are watching.",
 				"settings.presetWatch": "Watchful",
 				"settings.presetWatchDesc": "Alert on everything, keep system notifications on, and leave cards open until closed.",
+				"settings.publishAllowlist": "Publisher source allowlist",
+				"settings.publishAllowlistDesc": "Comma-separated plugin source names; leave empty to allow any valid local source, e.g. dsh-mnemon,dsh-taskboard",
+				"settings.publishAllowlistPh": "Empty = no limit; e.g. dsh-mnemon,dsh-taskboard",
+				"settings.publishEnabled": "Allow other plugins to publish notifications",
+				"settings.publishEnabledDesc": "Exposes local /dsh-task-capsule/inbox/publish; validates source/size/actions, replaces same source + dedupeKey, limits to 20/min per source, reserves task-capsule/ namespace",
 				"settings.sectionChannels": "External push (webhook)",
 				"settings.sectionData": "Ledger & data",
 				"settings.sectionHow": "How to alert",
+				"settings.sectionInbox": "Notification inbox & delivery",
 				"settings.sectionIntensity": "Alert level",
 				"settings.sectionWhat": "What to alert",
 				"settings.showReplyPreview": "Show first line of reply in completion card",
@@ -579,6 +643,13 @@ window.__ModuleLoader__.load({
 			".pln-reply{margin-top:5px;padding:5px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-2,#f5f5f5);color:var(--dsw-alias-label-secondary,#555);font-size:12px;line-height:1.45;overflow-wrap:anywhere;}",
 			".pls-warnbox{border:1px solid color-mix(in oklab,var(--pl-warn) 45%,transparent);background:color-mix(in oklab,var(--pl-warn) 10%,transparent);border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-primary,#111);}",
 			".pls-webhook-row{display:flex;gap:6px;align-items:center;margin-top:6px;}",
+			".pin-item{border:1px solid var(--dsw-alias-border-l1,#ddd);border-radius:10px;padding:9px 10px;margin:6px 0;display:flex;flex-direction:column;gap:4px;}",
+			".pin-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary,#666);}",
+			".pin-sub{font-size:11px;gap:10px;}",
+			".pin-level{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;}",
+			".pin-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,#111);}",
+			".pin-body{font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#555);}",
+			".pin-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}",
 		].join("\n");
 
 		var cssTag = null;
@@ -862,6 +933,7 @@ window.__ModuleLoader__.load({
 		// 去重集合放模块作用域：组件重挂载（切主题/布局变化）会丢 useRef 里的状态，
 		// 表现为同一批完成补弹一次或漏弹一次
 		var seenDone = null;
+		var seenInbox = null;
 		var seenApr = new Set();
 		var seenAsk = new Set();
 
@@ -1112,6 +1184,7 @@ window.__ModuleLoader__.load({
 				// 首帧：已有记录与挂着的审批一律视为已知，刷新页面不补弹
 				if (!seenDone) {
 					seenDone = new Set((st.recent || []).map(function (r) { return r.sessionId + ":" + r.endTime; }));
+					seenInbox = new Set(((st.inbox && st.inbox.recent) || []).map(function (r) { return r.id; }));
 					for (var t0 of (st.active || [])) {
 						for (var a0 of (t0.approvals || [])) seenApr.add(t0.sessionId + ":" + a0.id);
 						for (var q0 of (t0.questions || [])) seenAsk.add(t0.sessionId + ":" + q0.id);
@@ -1160,6 +1233,25 @@ window.__ModuleLoader__.load({
 					});
 				} else if (pending.length === 1) {
 					added.push(pending[0]);
+				}
+
+				// 外部插件与每日摘要写入收件箱的通知：转成页内提示，任务/等待由上面的会话逻辑负责不重复弹
+				var externalAlerts = [];
+				for (var ir of ((st.inbox && st.inbox.recent) || [])) {
+					if (seenInbox.has(ir.id)) continue;
+					seenInbox.add(ir.id);
+					if (seenInbox.size > 500) seenInbox = new Set(Array.from(seenInbox).slice(-200));
+					if (ir.source === "task-capsule/run" || ir.source === "task-capsule/wait") continue;
+					if (ir.readAt) continue;
+					externalAlerts.push(ir);
+					added.push({
+						id: "inbox:" + ir.id,
+						kind: (ir.level === "error" || ir.level === "critical") ? "error" : (ir.level === "warning" ? "confirm" : "done"),
+						title: ir.title || tr("inbox.title"),
+						meta: truncate(ir.body || "", 120),
+						sessionId: ir.sessionId || "",
+						inboxId: ir.id,
+					});
 				}
 
 				var confirmCount = 0;
@@ -1233,7 +1325,7 @@ window.__ModuleLoader__.load({
 					if (leader && cfg.soundNotify !== false) {
 						if (confirmCount > 0) playSound("ding", "confirm");
 						else if (askCount > 0) playSound("ding", "ask");
-						else playSound(cfg.soundEffect, pending.length > 0 && !pending[0].ok ? "error" : "ok");
+						else playSound(cfg.soundEffect, ((pending.length > 0 && !pending[0].ok) || externalAlerts.some(function (x) { return x.level === "error" || x.level === "critical"; })) ? "error" : "ok");
 					}
 					if (leader && cfg.systemNotify && (cfg.systemNotifyAlways || !watching)) {
 						var head = confirmCount + askCount > 0
@@ -1242,7 +1334,11 @@ window.__ModuleLoader__.load({
 								: (pending.length === 1 ? (pending[0].ok ? tr("notify.doneTitle") : tr("notify.failTitle") + endLabel(pending[0].endReason)) : ""));
 						var body = askCount > 0 ? (askCount + tr("notify.askBodySuffix"))
 							: (confirmCount > 0 ? (confirmCount + tr("notify.confirmBodySuffix")) : (pending.length > 0 ? (pending[0].title || "") : ""));
-						if (head) systemNotify(head, body, "dsh-task-capsule-batch", pending.length > 0 ? pending[0].sessionId : "");
+						if (!head && externalAlerts.length > 0) {
+							head = externalAlerts[0].title || tr("inbox.title");
+							body = truncate(externalAlerts[0].body || "", 120);
+						}
+						if (head) systemNotify(head, body, "dsh-task-capsule-batch", pending.length > 0 ? pending[0].sessionId : (externalAlerts.length > 0 ? (externalAlerts[0].sessionId || "") : ""));
 					}
 				}
 			}, [st]);
@@ -1278,13 +1374,13 @@ window.__ModuleLoader__.load({
 							h("span", { className: "t" }, it.title),
 							h("span", { className: "m" }, it.meta || ""));
 					})) : null,
-					h("div", { className: "pln-foot" },
+					t.sessionId ? h("div", { className: "pln-foot" },
 						h("button", {
 							type: "button",
 							className: "pln-go",
 							"aria-label": tr("toast.actionLabel"),
 							onClick: function () { dismiss(t.id); openSession(t.sessionId); },
-						}, tr("toast.action"))),
+						}, tr("toast.action"))) : null,
 					h("button", {
 						type: "button",
 						className: "pln-close",
@@ -1502,6 +1598,37 @@ window.__ModuleLoader__.load({
 						h("div", { className: "pls-desc" }, tr("settings.webhookHint")),
 						whMsg ? h("div", { className: "pls-desc" }, whMsg) : null) : null),
 				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionInbox")),
+					h(SwitchRow, {
+						label: tr("settings.inboxEnabled"), desc: tr("settings.inboxEnabledDesc"),
+						on: cfg.inboxEnabled !== false,
+						onToggle: function () { patch({ inboxEnabled: !(cfg.inboxEnabled !== false) }); },
+					}),
+					h(SwitchRow, {
+						label: tr("settings.digestEnabled"), desc: tr("settings.digestEnabledDesc"),
+						on: cfg.digestEnabled !== false,
+						onToggle: function () { patch({ digestEnabled: !(cfg.digestEnabled !== false) }); },
+					}),
+					h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.digestHour"))),
+						h("select", {
+							className: "pls-sel", "aria-label": tr("settings.digestHour"), value: String(Number.isFinite(cfg.digestHour) ? cfg.digestHour : 8),
+							onChange: function (e) { patch({ digestHour: Number(e.target.value) }); },
+						}, [0, 6, 8, 9, 12, 18, 22].map(function (hr) { return h("option", { key: hr, value: String(hr) }, String(hr) + ":00"); }))),
+					h(SwitchRow, {
+						label: tr("settings.publishEnabled"), desc: tr("settings.publishEnabledDesc"),
+						on: cfg.publishEnabled !== false,
+						onToggle: function () { patch({ publishEnabled: !(cfg.publishEnabled !== false) }); },
+					}),
+					h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.publishAllowlist")), h("div", { className: "pls-desc" }, tr("settings.publishAllowlistDesc"))),
+						h("input", {
+							className: "pls-input", type: "text", defaultValue: cfg.publishAllowlist || "", placeholder: tr("settings.publishAllowlistPh"),
+							"aria-label": tr("settings.publishAllowlist"),
+							onBlur: function (e) { patch({ publishAllowlist: e.target.value.trim() }); },
+						})),
+				),
+				h("div", { className: "pls-card" },
 					h("div", { className: "pls-h" }, tr("settings.sectionData")),
 					h(SwitchRow, {
 						label: tr("settings.hideAutomated"), desc: tr("settings.hideAutomatedDesc"),
@@ -1525,8 +1652,109 @@ window.__ModuleLoader__.load({
 				),
 				(store.snap && store.snap.stats && store.snap.stats.corruption && store.snap.stats.corruption.length > 0) ? h("div", { className: "pls-warnbox" },
 					tr("ledger.corruption") + store.snap.stats.corruption.map(function (c) { return c.file + "（" + c.reason + "）"; }).join(tr("common.listSep")) + " " + tr("ledger.corruptionHint")) : null,
+				h(InboxPanel, null),
 				h(LedgerPanel, null));
 		}
+		// 通知收件箱：结构化持久通知（来源/级别/正文/动作/已读确认/投递状态），挂在设置区里
+		function InboxPanel() {
+			var store = useStore(notifyStore);
+			var inboxMeta = store.snap && store.snap.inbox ? store.snap.inbox : null;
+			var openState = react.useState(false);
+			var open = openState[0], setOpen = openState[1];
+			var filterState = react.useState("all");
+			var filter = filterState[0], setFilter = filterState[1];
+			var viewState = react.useState({ loading: false, error: null, records: [], total: 0, unread: null, sources: [] });
+			var view = viewState[0], setView = viewState[1];
+			var retryState = react.useState("");
+			var retrying = retryState[0], setRetrying = retryState[1];
+			var msgState = react.useState("");
+			var msg = msgState[0], setMsg = msgState[1];
+
+			function load(offset, filt) {
+				var f = filt || filter;
+				setView(function (v) { return Object.assign({}, v, { loading: true, error: null }); });
+				rpc("dsh-task-capsule/inbox", "query", { limit: 20, offset: offset || 0, unreadOnly: f === "unread" }).then(function (data) {
+					setView(function (v) {
+						return {
+							loading: false, error: null,
+							records: offset ? v.records.concat(data.records || []) : (data.records || []),
+							total: data.total || 0, unread: data.unread || 0, sources: data.sources || [],
+						};
+					});
+				}).catch(function (e) {
+					setView(function (v) { return Object.assign({}, v, { loading: false, error: (e && e.message) || String(e) }); });
+				});
+			}
+
+			var rev = inboxMeta ? ((inboxMeta.updatedAt || 0) + ":" + (inboxMeta.unread || 0)) : "";
+			react.useEffect(function () { if (open) load(0, filter); }, [open, filter, rev]);
+
+			function markAll() {
+				rpc("dsh-task-capsule/inbox", "read", {}).then(function () { return store.refresh(); }).then(function () { load(0, filter); }).catch(function (e) { setMsg((e && e.message) || String(e)); });
+			}
+			function ack(id) {
+				rpc("dsh-task-capsule/inbox", "ack", { id: id }).then(function () { return store.refresh(); }).then(function () { load(0, filter); }).catch(function (e) { setMsg((e && e.message) || String(e)); });
+			}
+			function act(rec, a) {
+				rpc("dsh-task-capsule/inbox", "read", { ids: [rec.id] }).then(function () { return store.refresh(); }).then(function () { load(0, filter); }).catch(function () { load(0, filter); });
+				if (a.type === "open-session") openSession(a.value);
+				else if (a.type === "open-url") { try { window.open(a.value, "_blank", "noopener,noreferrer"); } catch (e) { /* ignore */ } }
+				else if (a.type === "open-ledger") { var el = document.querySelector(".pls-ledger-card"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+			}
+			function retry(rec) {
+				setRetrying(rec.id); setMsg("");
+				rpc("dsh-task-capsule/inbox", "retry-webhook", { id: rec.id }).then(function (res) {
+					var r = res && res.result;
+					setMsg(r && r.ok ? tr("inbox.retryDone") : tr("inbox.retryFailed") + ((r && (r.error || r.reason)) || (r && r.status) || "unknown"));
+					return store.refresh();
+				}).then(function () { load(0, filter); }).catch(function (e) { setMsg(tr("inbox.retryFailed") + ((e && e.message) || String(e))); }).then(function () { setRetrying(""); });
+			}
+
+			var unread = view.unread != null ? view.unread : ((inboxMeta && inboxMeta.unread) || 0);
+			var list = view.records || [];
+			return h("div", { className: "pls-card pls-inbox-card" },
+				h("button", {
+					type: "button", className: "pls-ledger-bar", "aria-expanded": open ? "true" : "false",
+					onClick: function () { var next = !open; setOpen(next); if (next) load(0, filter); },
+				},
+					h("span", { className: "plb-title" }, tr("inbox.title")),
+					unread > 0 ? h("span", { className: "plb-chip plb-chip-acc" }, unread + tr("inbox.unreadSuffix")) : null,
+					h("span", { style: { flex: "1" } }),
+					h("span", { className: "plb-arrow", "aria-hidden": "true" }, open ? tr("ledger.collapse") : tr("ledger.expand"))),
+				open ? h("div", null,
+					h("div", { className: "pls-daynav" },
+						h("button", { type: "button", className: "pls-btn" + (filter === "all" ? " on" : ""), onClick: function () { setFilter("all"); } }, tr("inbox.all")),
+						h("button", { type: "button", className: "pls-btn" + (filter === "unread" ? " on" : ""), onClick: function () { setFilter("unread"); } }, tr("inbox.unreadOnly")),
+						h("span", { style: { flex: "1" } }),
+						h("button", { type: "button", className: "pls-btn", onClick: function () { load(0, filter); } }, tr("inbox.refresh")),
+						unread > 0 ? h("button", { type: "button", className: "pls-btn", onClick: markAll }, tr("inbox.allRead")) : null),
+					view.error ? h("div", { className: "pls-desc" }, tr("inbox.loadFailed") + view.error) : null,
+					msg ? h("div", { className: "pls-desc" }, msg) : null,
+					list.map(function (rec) {
+						var color = rec.level === "success" ? "var(--pl-ok)" : rec.level === "warning" ? "var(--pl-warn)" : (rec.level === "error" || rec.level === "critical") ? "var(--pl-err)" : "var(--pl-accent)";
+						var d = rec.delivery && rec.delivery.webhook;
+						var dLabel = d ? (d.status === "sent" ? tr("inbox.deliverySent") : d.status === "pending" ? tr("inbox.deliveryPending") : tr("inbox.deliveryFailed")) : "";
+						return h("div", { key: rec.id, className: "pin-item", style: rec.readAt ? null : { background: "color-mix(in oklab,var(--pl-accent) 4%,transparent)" } },
+							h("div", { className: "pin-meta" },
+								h("span", { className: "pin-level", style: { background: color } }),
+								h("span", { className: "pin-title" }, rec.title || tr("common.untitled")),
+								!rec.readAt ? h("span", { className: "plb-chip plb-chip-acc" }, tr("capsule.unreadTag")) : null),
+							h("div", { className: "pin-meta pin-sub" },
+								h("span", null, tr("inbox.sourcePrefix") + (rec.source || "")),
+								h("span", null, new Date(rec.createdAt || 0).toLocaleString()),
+								rec.ackedAt ? h("span", null, tr("inbox.acked")) : null),
+							rec.body ? h("div", { className: "pin-body" }, rec.body) : null,
+							d ? h("div", { className: "pin-meta pin-sub" },
+								h("span", null, tr("inbox.delivery") + "：" + dLabel + (d.httpStatus ? " (HTTP " + d.httpStatus + ")" : "") + (d.error ? " · " + d.error : "")),
+								d.status === "failed" ? h("button", { type: "button", className: "pls-btn", disabled: retrying === rec.id, onClick: function () { retry(rec); } }, retrying === rec.id ? tr("inbox.retrying") : tr("inbox.retry")) : null) : null,
+							h("div", { className: "pin-actions" },
+								(rec.actions || []).map(function (a) { return h("button", { key: a.id || a.type, type: "button", className: "pls-btn", onClick: function () { act(rec, a); } }, a.label || a.type); }),
+								!rec.ackedAt ? h("button", { type: "button", className: "pls-btn", onClick: function () { ack(rec.id); } }, tr("inbox.ack")) : null));
+					}),
+					(!view.loading && list.length === 0) ? h("div", { className: "pls-desc" }, tr("inbox.empty")) : null,
+					list.length < view.total ? h("button", { type: "button", className: "pls-btn", onClick: function () { load(list.length, filter); } }, view.loading ? tr("ledger.loading") : tr("ledger.loadMore") + (view.total - list.length) + tr("ledger.loadMoreClose")) : null) : null);
+		}
+
 		// 账本面板：今日汇总 + 最近记录 + 详情 + 复制摘要，挂在设置区里（不新开页面，守住一寸地）
 		function todayStart() {
 			var d = new Date();

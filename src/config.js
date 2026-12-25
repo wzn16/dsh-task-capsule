@@ -36,6 +36,12 @@ export function defaultConfig() {
     webhookEnabled: false,
     webhookType: 'auto',
     webhookUrl: '',
+    // 1.5：结构化通知收件箱 / 每日任务摘要 / 其它插件投递接口
+    inboxEnabled: true,
+    digestEnabled: true,
+    digestHour: 8,
+    publishEnabled: true,
+    publishAllowlist: '', // 逗号分隔的来源白名单；空 = 允许任意合法本地来源（保留 task-capsule/ 命名空间）
   }
 }
 
@@ -43,14 +49,16 @@ const CONFIG_TYPES = {
   notifyOnComplete: 'boolean', notifyOnError: 'boolean', notifyOnConfirm: 'boolean', notifyOnAsk: 'boolean',
   leaderOnlyCards: 'boolean', systemNotify: 'boolean', systemNotifyAlways: 'boolean', soundNotify: 'boolean',
   allowRemoteAccess: 'boolean', hideAutomatedSessions: 'boolean', showReplyPreview: 'boolean', webhookEnabled: 'boolean',
-  webhookType: 'string', webhookUrl: 'string',
-  notifyStayMs: 'number', ledgerMaxRecords: 'number', ledgerMaxBytes: 'number',
+  webhookType: 'string', webhookUrl: 'string', publishAllowlist: 'string',
+  inboxEnabled: 'boolean', digestEnabled: 'boolean', publishEnabled: 'boolean',
+  notifyStayMs: 'number', ledgerMaxRecords: 'number', ledgerMaxBytes: 'number', digestHour: 'number',
   soundEffect: 'string', preset: 'string', migratedFromDock: 'boolean',
 }
 
 function clamp(key, n) {
   if (key === 'ledgerMaxRecords') return Math.max(100, Math.min(100000, Math.round(n)))
   if (key === 'ledgerMaxBytes') return Math.max(256 * 1024, Math.min(128 * 1024 * 1024, Math.round(n)))
+  if (key === 'digestHour') return Math.max(0, Math.min(23, Math.round(n)))
   return Math.max(0, Math.min(600000, Math.round(n)))
 }
 
@@ -69,6 +77,9 @@ export function applyConfig(cfg, src) {
       else if (key === 'webhookUrl') {
         const u = String(v || '').trim().slice(0, 2048)
         if (!u || /^https?:\/\//i.test(u)) cfg[key] = u
+      }
+      else if (key === 'publishAllowlist') {
+        cfg[key] = String(v || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(x)).slice(0, 50).join(',')
       }
     }
   }
@@ -126,6 +137,9 @@ export function updateConfig(ctx, payload) {
       else if (key === 'webhookUrl') {
         const u = String(v || '').trim().slice(0, 2048)
         if (!u || /^https?:\/\//i.test(u)) cfg[key] = u
+      }
+      else if (key === 'publishAllowlist') {
+        cfg[key] = String(v || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(x)).slice(0, 50).join(',')
       }
     }
   }

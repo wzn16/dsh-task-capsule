@@ -10,6 +10,9 @@ import { setupRunstate } from './features/runstate/host.js'
 import { setupNotify } from './features/notify/host.js'
 import { setupLedger } from './features/ledger/host.js'
 import { setupWebhook } from './features/webhook/host.js'
+import { setupInbox } from './features/inbox/host.js'
+import { createInbox } from './src/inbox.js'
+import { readConfig } from './src/config.js'
 import { SERVICES, checkServices } from './src/platform.js'
 
 export const name = 'dsh-task-capsule'
@@ -29,13 +32,19 @@ export function apply(ctx) {
   const tracker = createTracker(ctx)
   disposers.push(() => tracker.dispose())
 
-  // 两个功能的宿主半部（各自注册 HTTP 路由，返回 disposer）
-  disposers.push(setupRunstate(ctx, tracker))
-  disposers.push(setupNotify(ctx, tracker))
-  disposers.push(setupLedger(ctx, tracker))
-  disposers.push(setupWebhook(ctx, tracker))
+  // 持久通知收件箱（宿主内存 + notifications.jsonl）：任务/等待/摘要/插件投递共用
+  const inbox = createInbox({ log: console, getConfig: () => readConfig(ctx) })
+  try { inbox.load() } catch (e) { console.warn('[dsh-task-capsule] inbox load failed:', (e && e.message) || String(e)) }
 
-  console.log('[dsh-task-capsule] host half loaded; features: runstate, notify, webhook')
+  // 各功能宿主半部（各自注册 HTTP 路由，返回 disposer）
+  disposers.push(setupRunstate(ctx, tracker))
+  disposers.push(setupNotify(ctx, tracker, inbox))
+  disposers.push(setupLedger(ctx, tracker))
+  // setupInbox 必须先于 webhook：finish 时先写入结构化通知，webhook 才能更新投递状态
+  disposers.push(setupInbox(ctx, tracker, inbox))
+  disposers.push(setupWebhook(ctx, tracker, inbox))
+
+  console.log('[dsh-task-capsule] host half loaded; features: runstate, notify, webhook, inbox')
 
   // 插件卸载/更新时兜底清理
   ctx.effect(() => () => {

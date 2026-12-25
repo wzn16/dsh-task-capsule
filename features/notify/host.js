@@ -5,7 +5,7 @@ import { readConfig, updateConfig } from '../../src/config.js'
 import { sendJson, readBody, assertTrustedRequest } from '../../src/host-core.js'
 import { sendWebhookMessage } from '../webhook/host.js'
 
-export function setupNotify(ctx, tracker) {
+export function setupNotify(ctx, tracker, inbox = null) {
   const disposers = []
   const dispose = () => {
     while (disposers.length > 0) {
@@ -31,7 +31,18 @@ export function setupNotify(ctx, tracker) {
           if (method === 'status') {
             return sendJson(res, 200, {
               ok: true,
-              data: Object.assign({}, tracker.snapshot(Date.now()), { config: readConfig(ctx) }),
+              data: Object.assign({}, tracker.snapshot(Date.now()), {
+                config: readConfig(ctx),
+                inbox: inbox ? {
+                  unread: inbox.unreadCount(),
+                  updatedAt: inbox.updatedAt(),
+                  recent: inbox.list({ limit: 10 }).records.map((r) => ({
+                    id: r.id, source: r.source, level: r.level, title: r.title,
+                    body: String(r.body || '').slice(0, 300), sessionId: r.sessionId || null,
+                    createdAt: r.createdAt, readAt: r.readAt || null,
+                  })),
+                } : null,
+              }),
             })
           }
 

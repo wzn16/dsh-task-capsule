@@ -49,8 +49,21 @@ export async function sendWebhookMessage(cfg, title, body, opts = {}) {
   }
 }
 
-export function setupWebhook(ctx, tracker) {
+export function setupWebhook(ctx, tracker, inbox = null) {
   const logFail = (r) => { if (!r.ok && !r.skipped) console.warn('[dsh-task-capsule] webhook failed:', r.status || '', r.error || '') }
+  function deliver(cfg, title, body, notificationId) {
+    if (inbox && notificationId) inbox.updateDelivery(notificationId, 'webhook', { status: 'pending', at: Date.now() })
+    return sendWebhookMessage(cfg, title, body).then((result) => {
+      if (inbox && notificationId) {
+        const state = result.ok
+          ? { status: 'sent', httpStatus: result.status || null, error: '' }
+          : { status: 'failed', httpStatus: result.status || null, error: result.skipped ? (result.reason || 'skipped') : (result.error || 'send failed') }
+        inbox.updateDelivery(notificationId, 'webhook', state)
+      }
+      logFail(result)
+      return result
+    })
+  }
   const offFinish = tracker.onFinish((rec) => {
     try {
       const cfg = readConfig(ctx)
@@ -65,7 +78,7 @@ export function setupWebhook(ctx, tracker) {
         rec.replyPreview ? '回复：' + rec.replyPreview : '',
         '会话：' + rec.sessionId,
       ].filter(Boolean)
-      sendWebhookMessage(cfg, title, lines.join('\n')).then(logFail)
+      deliver(cfg, title, lines.join('\n'), `task-capsule/run#run:${rec.sessionId}:${rec.endTime}`)
     } catch (e) { console.warn('[dsh-task-capsule] webhook finish handler error:', (e && e.message) || String(e)) }
   })
   const offWait = tracker.onWait((w) => {
@@ -75,7 +88,7 @@ export function setupWebhook(ctx, tracker) {
       const isAsk = w.kind === 'ask'
       const title = isAsk ? '❓ dsh 等你选择：' + (w.title || '(无标题)') : '✋ dsh 等你批准：' + (w.toolName || '工具') + ' · ' + (w.title || '(无标题)')
       const body = [isAsk ? w.text : w.reason, '会话：' + w.sessionId].filter(Boolean).join('\n')
-      sendWebhookMessage(cfg, title, body).then(logFail)
+      deliver(cfg, title, body, `task-capsule/wait#wait:${w.kind}:${w.sessionId}:${w.id || ''}`)
     } catch (e) { console.warn('[dsh-task-capsule] webhook wait handler error:', (e && e.message) || String(e)) }
   })
   return () => { offFinish(); offWait() }

@@ -20,6 +20,7 @@ export function createTracker(ctx) {
   const completedSessions = [] // 最近完成（新→旧）
   const finishListeners = new Set()
   const waitListeners = new Set()
+  const waitResolvedListeners = new Set()
   const workspaceBySession = new Map()
   const disposers = []
 
@@ -75,8 +76,16 @@ export function createTracker(ctx) {
     return ''
   }
 
+  let lastWorkspaceRefresh = 0
+  let refreshWorkspacesFn = null
+
   function addActiveSession(sid, sessionQuery, extra = {}) {
     if (activeSessions.has(sid)) return activeSessions.get(sid)
+    // 项目映射可能在插件启动时尚未就绪（或会话稍后才变为 live）：会话开始时补拉一次，节流 10s
+    if (!workspaceBySession.has(sid) && typeof refreshWorkspacesFn === 'function' && Date.now() - lastWorkspaceRefresh > 10000) {
+      lastWorkspaceRefresh = Date.now()
+      try { refreshWorkspacesFn() } catch { /* ignore */ }
+    }
     const record = {
       startTime: Date.now(),
       title: '',
@@ -150,6 +159,9 @@ export function createTracker(ctx) {
       startTime: session.startTime,
       endTime,
     }
+    // 收尾时仍挂着的等待全部视为已失效，通知收件箱据此自动确认
+    for (const aid of session.approvals.keys()) emitWaitResolved({ sessionId: sid, kind: 'confirm', id: aid })
+    for (const qid of session.questions.keys()) emitWaitResolved({ sessionId: sid, kind: 'ask', id: qid })
     // 落盘优先：先写账本再广播，浏览器刷新/重启也能看到这条
     const saved = ledger.append(record)
     completedSessions.unshift(saved)
@@ -164,6 +176,12 @@ export function createTracker(ctx) {
   function emitWait(payload) {
     for (const fn of waitListeners) {
       try { fn(payload) } catch (e) { console.error('[dsh-task-capsule] task-track wait listener error:', e && e.message) }
+    }
+  }
+
+  function emitWaitResolved(payload) {
+    for (const fn of waitResolvedListeners) {
+      try { fn(payload) } catch (e) { console.error('[dsh-task-capsule] task-track wait-resolved listener error:', e && e.message) }
     }
   }
 
@@ -204,8 +222,9 @@ export function createTracker(ctx) {
     }
     if (event.type === 'turn/end' && s.questions.size > 0) {
       // 回合都结束了还挂着的提问必是残留；残留等待也要记账，不能静默清掉
-      for (const q of s.questions.values()) {
+      for (const [qid, q] of s.questions.entries()) {
         s.questionPendingWaitMs += Math.max(0, now - (Number(q.askedAt) || now))
+        emitWaitResolved({ sessionId: sid, kind: 'ask', id: qid })
       }
       s.questions.clear()
     }
@@ -227,6 +246,7 @@ export function createTracker(ctx) {
           askedAt: event.time || Date.now(),
         })
         emitWait({
+          id,
           sessionId: sid,
           title: s.title || truncate(s.firstPrompt, 60) || '',
           kind: 'confirm',
@@ -246,6 +266,7 @@ export function createTracker(ctx) {
         if (s.approvalLog.length > 20) s.approvalLog.shift()
       }
       s.approvals.delete(aid)
+      if (pend) emitWaitResolved({ sessionId: sid, kind: 'confirm', id: aid })
     } else if (event.type === 'tool/call') {
       s.toolCalls++
       s.phase = phaseOfToolName(event.data && event.data.name)
@@ -278,6 +299,7 @@ export function createTracker(ctx) {
         })
         s.questionCount++
         emitWait({
+          id: qid,
           sessionId: sid,
           title: s.title || truncate(s.firstPrompt, 60) || '',
           kind: 'ask',
@@ -298,6 +320,7 @@ export function createTracker(ctx) {
           s.questionLog.push({ id: rid, askedAt: q.askedAt, resolvedAt: now, waitMs })
           if (s.questionLog.length > 20) s.questionLog.shift()
           s.questions.delete(rid)
+          emitWaitResolved({ sessionId: sid, kind: 'ask', id: rid })
         }
       }
     } else if (event.type === 'user/message') {
@@ -358,7 +381,11 @@ export function createTracker(ctx) {
         }).catch(() => {})
       } catch { /* 旧版没有 listSessions：项目字段留空 */ }
     }
+    refreshWorkspacesFn = refreshWorkspaces
     refreshWorkspaces()
+    const wsTimer = setInterval(refreshWorkspaces, 60000)
+    if (typeof wsTimer.unref === 'function') wsTimer.unref()
+    disposers.push(() => clearInterval(wsTimer))
     disposers.push(sqCtx.on(EVENTS.sessionEvent, (session, event) => {
       try {
         handleSessionEvent(sessionQuery, session, event)
@@ -469,6 +496,12 @@ export function createTracker(ctx) {
       waitListeners.add(fn)
       return () => { waitListeners.delete(fn) }
     },
+    /** 等待已解决（批准/选项被回答、回合结束或任务收尾）。 */
+    onWaitResolved(fn) {
+      if (typeof fn !== 'function') return () => {}
+      waitResolvedListeners.add(fn)
+      return () => { waitResolvedListeners.delete(fn) }
+    },
     /** 账本区间查询：账本面板与对账都走这里，只读。 */
     ledgerQuery(opts) {
       const o = opts || {}
@@ -508,6 +541,7 @@ export function createTracker(ctx) {
     dispose() {
       finishListeners.clear()
       waitListeners.clear()
+      waitResolvedListeners.clear()
       activeSessions.clear()
       completedSessions.length = 0
       while (disposers.length > 0) {

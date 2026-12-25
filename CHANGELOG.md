@@ -2,6 +2,20 @@
 
 版本以 `package.json` 为准；破坏性变更留到 2.0（见 [ROADMAP](ROADMAP.md)）。
 
+## 1.5.0
+
+通知收件箱与插件生态衔接（承接 DeepSeek Harness Discussion #16528）。
+
+- **持久通知收件箱**：新增 `src/inbox.js` + `features/inbox/host.js`，任务完成/出错、等待批准/选择、每日摘要与外部插件通知写入结构化通知对象（`notifications.jsonl`，1000 条 / 2 MB 上限）；支持去重替换、级别、动作、已读/确认、过期与查询筛选。
+- **收件箱 UI**：设置页新增「通知收件箱」面板：未读数、全部/只看未读、刷新、全部已读、单条确认、动作按钮（打开会话 / 打开账本 / 打开只读 URL）；显示 webhook 投递状态与失败重试。
+- **每日任务摘要**：宿主启动后（默认 8:00 之后）从账本补算昨日摘要（运行数、会话数、累计历时、等人耗时、失败与错误构成、最久任务），生成非会话通知；每 30 分钟检查跨天。设置项：开关与生成小时。
+- **其它插件投递接口**：`POST /dsh-task-capsule/inbox/publish`；来源白名单、`task-capsule/` 命名空间保留、20 条/分钟/来源限流、标题/正文截断、动作与 URL 白名单校验；同 `source + dedupeKey` 替换并置顶。
+- **收件箱共享读状态**：已读/确认由宿主内存 + 文件保存，多窗口共用；`/notify/status` 附带收件箱未读数与最近通知，外部通知/摘要也会转成页内提示（不重复弹任务/等待提示）。
+- **等待闭环**：tracker 新增 `onWait` 携带 id 与 `onWaitResolved`；审批决定、问题回答、回合/任务收尾时自动确认对应等待通知。
+- **webhook 投递可回看**：外发记录 `pending/sent/failed`、HTTP 状态与错误；失败可在收件箱重试。
+- **配置**：新增 `inboxEnabled`、`digestEnabled`、`digestHour`、`publishEnabled`、`publishAllowlist`；设置页「通知收件箱与投递」卡片。
+- **文档/测试**：新增 `docs/NOTIFICATIONS.md`；单测新增 6 条（通知校验、收件箱持久化/去重/确认、投递状态、摘要生成、投递闸门、任务/等待对象），共 30 条。
+
 ## 1.4.1
 
 文档与发布元数据更新（无代码行为变更）。
