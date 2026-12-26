@@ -23,32 +23,38 @@ export function setupNotify(ctx, tracker, inbox = null) {
       async handler(req, res) {
         try {
           const cfgNow = readConfig(ctx)
-          assertTrustedRequest(req, cfgNow.allowRemoteAccess === true)
+          assertTrustedRequest(req, cfgNow.allowRemoteAccess === true, cfgNow.allowedRemoteHosts || '')
+          if (req.method && String(req.method).toUpperCase() !== 'POST') return sendJson(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'POST only' } })
           const url = new URL(req.url || '/', 'http://dsh.internal')
           const method = url.pathname.replace(/^\/dsh-task-capsule\/notify\/?/, '').split('/')[0] || ''
           const payload = await readBody(req)
 
           if (method === 'status') {
+            const cfg = readConfig(ctx)
+            const pubCfg = Object.assign({}, cfg)
+            if (pubCfg.webhookUrl) { pubCfg.webhookUrl = ''; pubCfg.hasWebhookUrl = true }
+            let inboxData = null
+            if (inbox) {
+              const list = inbox.list({ limit: 10 })
+              inboxData = {
+                unread: list.unread,
+                updatedAt: inbox.updatedAt(),
+                recent: list.records.map((r) => ({
+                  id: r.id, source: r.source, level: r.level, title: r.title,
+                  body: String(r.body || '').slice(0, 300), sessionId: r.sessionId || null,
+                  createdAt: r.createdAt, readAt: r.readAt || null,
+                })),
+              }
+            }
             return sendJson(res, 200, {
               ok: true,
-              data: Object.assign({}, tracker.snapshot(Date.now()), {
-                config: readConfig(ctx),
-                inbox: inbox ? {
-                  unread: inbox.unreadCount(),
-                  updatedAt: inbox.updatedAt(),
-                  recent: inbox.list({ limit: 10 }).records.map((r) => ({
-                    id: r.id, source: r.source, level: r.level, title: r.title,
-                    body: String(r.body || '').slice(0, 300), sessionId: r.sessionId || null,
-                    createdAt: r.createdAt, readAt: r.readAt || null,
-                  })),
-                } : null,
-              }),
+              data: Object.assign({}, tracker.snapshot(Date.now()), { config: pubCfg, inbox: inboxData }),
             })
           }
 
           if (method === 'read') {
-            const at = typeof payload.at === 'number' && Number.isFinite(payload.at) ? payload.at : Date.now()
-            const lastReadAt = tracker.markRead(at)
+            // 忽略客户端时间，防止 future timestamp 永久压制未读
+            const lastReadAt = tracker.markRead(Date.now())
             return sendJson(res, 200, { ok: true, data: { lastReadAt, stats: tracker.ledgerInfo().stats } })
           }
 

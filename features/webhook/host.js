@@ -18,10 +18,23 @@ function fmtDur(ms) {
 }
 
 /** 发送一条消息；返回 {ok,status,skipped?,error?}，绝不抛出到调用方。 */
+function isBlockedTarget(u) {
+  const h = String(u.hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true
+  if (/^127\./.test(h) || h === '0.0.0.0' || h === '::1') return true
+  if (/^(10|192\.168)\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true
+  if (/^169\.254\./.test(h) || /^(fc|fd|fe80)/i.test(h)) return true
+  return false
+}
+
 export async function sendWebhookMessage(cfg, title, body, opts = {}) {
   if (!opts.force && cfg.webhookEnabled !== true) return { ok: false, skipped: true, reason: 'disabled' }
   const url = String(cfg.webhookUrl || '').trim()
   if (!/^https?:\/\//i.test(url)) return { ok: false, skipped: true, reason: 'invalid-url' }
+  try {
+    const parsed = new URL(url)
+    if (isBlockedTarget(parsed)) return { ok: false, status: 400, error: 'blocked private/loopback webhook target' }
+  } catch { return { ok: false, skipped: true, reason: 'invalid-url' } }
   const kind = resolveType(url, cfg.webhookType)
   const text = title + (body ? '\n' + body : '')
   let request
@@ -37,10 +50,19 @@ export async function sendWebhookMessage(cfg, title, body, opts = {}) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null
   try {
-    const res = await fetch(url, { method: 'POST', ...request, signal: ctrl ? ctrl.signal : undefined })
+    const res = await fetch(url, { method: 'POST', ...request, redirect: 'manual', signal: ctrl ? ctrl.signal : undefined })
     let raw = ''
-    try { raw = (await res.text()).slice(0, 300) } catch { /* ignore */ }
-    if (!res.ok) return { ok: false, status: res.status, error: raw || ('HTTP ' + res.status) }
+    try { raw = await res.text() } catch { /* ignore */ }
+    if (!res.ok) return { ok: false, status: res.status, error: 'HTTP ' + res.status }
+    // 钉钉/飞书常见 HTTP 200 + 业务错误码：不能只看 HTTP 状态
+    try {
+      const j = JSON.parse(raw)
+      if (kind === 'dingtalk' && typeof j.errcode === 'number' && j.errcode !== 0) return { ok: false, status: res.status, error: String(j.errmsg || ('dingtalk errcode ' + j.errcode)).slice(0, 300) }
+      if (kind === 'feishu') {
+        const bad = (typeof j.code === 'number' && j.code !== 0) || (typeof j.StatusCode === 'number' && j.StatusCode !== 0)
+        if (bad) return { ok: false, status: res.status, error: String(j.msg || j.StatusMessage || ('feishu code ' + (j.code ?? j.StatusCode))).slice(0, 300) }
+      }
+    } catch { /* 非 JSON 响应按成功处理 */ }
     return { ok: true, status: res.status }
   } catch (e) {
     return { ok: false, error: (e && e.message) || String(e) }

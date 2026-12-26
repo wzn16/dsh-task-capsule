@@ -172,6 +172,9 @@ window.__ModuleLoader__.load({
 				"pop.recentHead": "最近完成 · 点击跳转",
 				"settings.allowRemote": "允许远程 Web 访问插件接口",
 				"settings.allowRemoteDesc": "默认只认本机回环。开启后允许同源（Origin 与 Host 一致）的局域网 / Tailscale / 手机页面使用胶囊与通知；请确保访问入口有登录保护",
+				"settings.allowedRemoteHosts": "允许远程访问的 Host 白名单",
+				"settings.allowedRemoteHostsDesc": "开启远程访问后必填，逗号分隔不含端口，例如 mymac.tailnet.ts.net；留空将拒绝所有非回环请求",
+				"settings.allowedRemoteHostsPh": "例如 mymac.tailnet.ts.net",
 				"settings.cardDuration": "卡片停留时长",
 				"settings.digestEnabled": "每日任务摘要",
 				"settings.digestEnabledDesc": "宿主运行时生成昨日任务摘要通知（运行数、耗时、失败、等人）；启动后补发，不需要后台守护进程",
@@ -187,6 +190,8 @@ window.__ModuleLoader__.load({
 				"settings.hideAutomatedDesc": "隐藏 “Agent lead sent a message” 这类子代理/自动会话；账本与统计仍保留原始记录",
 				"settings.inboxEnabled": "持久通知收件箱",
 				"settings.inboxEnabledDesc": "任务完成/出错、等待操作与每日摘要写入本地通知历史，晚点回来也能回看；不进入提示词与会话日志",
+				"settings.inboxIncludeCompleted": "收件箱也记录正常完成",
+				"settings.inboxIncludeCompletedDesc": "默认关闭：仅失败、等待、外部插件通知与摘要进入收件箱，避免每完成一次就多一条未读",
 				"settings.intro1": "会话 header 任务胶囊、完成/出错/等待时的提醒卡、按会话汇总的任务账本。",
 				"settings.intro2": "提醒只在你不在窗口前时发出；token 统计交给 DSH 自带会话统计条。",
 				"settings.ledgerLarge": "长期：20,000 条 / 32 MB",
@@ -414,6 +419,9 @@ window.__ModuleLoader__.load({
 				"pop.recentHead": "Recently finished · click to open",
 				"settings.allowRemote": "Allow remote web access to plugin routes",
 				"settings.allowRemoteDesc": "Loopback only by default. When on, same-origin LAN / Tailscale / mobile pages may use the capsule and alerts; keep the entry point protected by login",
+				"settings.allowedRemoteHosts": "Allowed remote hosts",
+				"settings.allowedRemoteHostsDesc": "Required when remote access is on; comma-separated hostnames without port, e.g. mymac.tailnet.ts.net. Empty rejects all non-loopback requests",
+				"settings.allowedRemoteHostsPh": "e.g. mymac.tailnet.ts.net",
 				"settings.cardDuration": "Card duration",
 				"settings.digestEnabled": "Daily task digest",
 				"settings.digestEnabledDesc": "While the DSH host runs, produce a yesterday summary notification (runs, duration, failures, waiting time); backfilled after startup, no background daemon",
@@ -429,6 +437,8 @@ window.__ModuleLoader__.load({
 				"settings.hideAutomatedDesc": "Hide subagent/automation sessions titled “Agent lead sent a message”; the ledger keeps the raw records",
 				"settings.inboxEnabled": "Persistent notification inbox",
 				"settings.inboxEnabledDesc": "Task completion/errors, waiting interactions and daily digest are kept as local notification history; they never enter prompts or session logs",
+				"settings.inboxIncludeCompleted": "Also record normal completions in inbox",
+				"settings.inboxIncludeCompletedDesc": "Off by default: only failures, waits, external plugin notifications and digest enter the inbox, preventing an unread entry for every completion",
 				"settings.intro1": "A task capsule in the session header, alert cards on completion/error/waiting, and a session-grouped task ledger.",
 				"settings.intro2": "Alerts only fire while you are away from the window; token counting stays with the DSH stats bar.",
 				"settings.ledgerLarge": "Long-term: 20,000 records / 32 MB",
@@ -687,7 +697,8 @@ window.__ModuleLoader__.load({
 			try {
 				var raw = localStorage.getItem(LEASE_KEY);
 				var v = raw ? JSON.parse(raw) : null;
-				var stale = !v || !v.id || Date.now() - (Number(v.at) || 0) > 4000;
+				// TTL 必须覆盖空闲 8s / 错误 15s 轮询与后台节流，否则两个窗口会轮流接管重复提醒
+				var stale = !v || !v.id || Date.now() - (Number(v.at) || 0) > 30000;
 				if (stale || v.id === TAB_ID) {
 					localStorage.setItem(LEASE_KEY, JSON.stringify({ id: TAB_ID, at: Date.now() }));
 					return true;
@@ -867,14 +878,17 @@ window.__ModuleLoader__.load({
 				},
 				refresh: function () {
 					var self = this;
-					if (self.loading) return Promise.resolve();
+					if (self.loading) { self.pendingRefresh = true; return Promise.resolve(); }
 					self.loading = true;
 					// loading 必须在两条路径上都复位（含同步抛错），否则一次异常即永久停摆
 					return Promise.resolve().then(fetcher).then(function (data) {
 						self.snap = data; self.error = null; self.emit();
 					}, function (e) {
 						self.error = (e && e.message) || String(e); self.emit();
-					}).then(function () { self.loading = false; });
+					}).then(function () {
+						self.loading = false;
+						if (self.pendingRefresh) { self.pendingRefresh = false; return self.refresh(); }
+					});
 				},
 			};
 		}
@@ -888,6 +902,8 @@ window.__ModuleLoader__.load({
 		// 旧宿主没有这个服务时保持 null，全部回落到插件自有 tracker / lastReadAt。
 		var nativeStatusMap = null;
 		var nativeStatusReady = false;
+		var nativeReadingReady = false;
+		var nativeStatusSvc = null;
 		var nativeStatusListeners = new Set();
 		function emitNativeStatus() {
 			for (var fn of nativeStatusListeners) { try { fn(); } catch (e) { /* 单个订阅者失败不影响其它 */ } }
@@ -900,7 +916,7 @@ window.__ModuleLoader__.load({
 				nativeStatusListeners.add(fn);
 				return function () { nativeStatusListeners.delete(fn); };
 			}, []);
-			return nativeStatusReady ? nativeStatusMap : null;
+			return (nativeStatusReady && nativeReadingReady) ? nativeStatusMap : null;
 		}
 		function attachNativeStatus(ctx) {
 			try {
@@ -909,16 +925,26 @@ window.__ModuleLoader__.load({
 					var svc = null;
 					try { svc = scope.uiSession && scope.uiSession.sessionStatus; } catch (e) { svc = null; }
 					if (!svc || typeof svc.getSnapshot !== "function") return;
+					nativeStatusSvc = svc;
+					var rr = svc.readingReady;
+					var syncReadingReady = function () {
+						try { nativeReadingReady = !rr || typeof rr.getSnapshot !== "function" ? true : !!rr.getSnapshot(); }
+						catch (e) { nativeReadingReady = false; }
+					};
 					var publish = function () {
+						syncReadingReady();
 						try { nativeStatusMap = svc.getSnapshot(); nativeStatusReady = true; } catch (e) { nativeStatusMap = null; nativeStatusReady = false; }
 						emitNativeStatus();
 					};
 					publish();
 					var unsub = typeof svc.subscribe === "function" ? svc.subscribe(publish) : null;
+					var unsubReady = rr && typeof rr.subscribe === "function" ? rr.subscribe(publish) : null;
 					scope.effect(function () {
 						return function () {
 							if (unsub) { try { unsub(); } catch (e) { /* ignore */ } }
-							nativeStatusMap = null; nativeStatusReady = false; emitNativeStatus();
+							if (unsubReady) { try { unsubReady(); } catch (e) { /* ignore */ } }
+							nativeStatusSvc = null;
+							nativeStatusMap = null; nativeStatusReady = false; nativeReadingReady = false; emitNativeStatus();
 						};
 					});
 				});
@@ -929,6 +955,22 @@ window.__ModuleLoader__.load({
 			try { map.forEach(function (s) { if (s && s.completionUnread) n++; }); } catch (e) { /* ignore */ }
 			return n;
 		}
+		// 展开空闲胶囊 = 用户已查看：同步清除官方共享未读（逐个 mark false）并乐观更新本地显示
+		function markNativeAllRead(map) {
+			if (!map || typeof map.forEach !== "function") return;
+			var next = new Map();
+			var changed = false;
+			map.forEach(function (s, id) {
+				if (s && s.completionUnread) {
+					changed = true;
+					next.set(id, Object.assign({}, s, { completionUnread: false, completionFailed: false }));
+					if (nativeStatusSvc && typeof nativeStatusSvc.mark === "function") {
+						try { var p = nativeStatusSvc.mark(id, false); if (p && p.catch) p.catch(function () {}); } catch (e) { /* ignore */ }
+					}
+				} else if (s) next.set(id, s);
+			});
+			if (changed) { nativeStatusMap = next; nativeStatusReady = true; emitNativeStatus(); }
+		}
 
 		// 去重集合放模块作用域：组件重挂载（切主题/布局变化）会丢 useRef 里的状态，
 		// 表现为同一批完成补弹一次或漏弹一次
@@ -938,9 +980,9 @@ window.__ModuleLoader__.load({
 		var seenAsk = new Set();
 
 		function markAllRead(store) {
-			rpc("dsh-task-capsule/notify", "read", {}).then(function () { return store.refresh(); }).catch(function (e) {
-				console.error("[dsh-task-capsule] mark read failed:", e && e.message);
-			});
+			rpc("dsh-task-capsule/notify", "read", {}).catch(function () {});
+			rpc("dsh-task-capsule/inbox", "read", {}).catch(function (e) { console.error("[dsh-task-capsule] inbox read failed:", e && e.message); });
+			store.refresh();
 		}
 
 		function useStore(store) {
@@ -1129,12 +1171,12 @@ window.__ModuleLoader__.load({
 
 			function handleClick() {
 				if (active.length === 1) { openSession(active[0].sessionId); return; }
-				setPopOpen(function (v) {
-					var next = !v;
-					// 官方 sessionStatus 可用时未读是宿主共享的会话级状态，不能再“展开全部已读”；旧宿主沿用插件水位
-					if (next && !nativeAvailable) markAllRead(runStore);
-					return next;
-				});
+				if (!popOpen) {
+					// 展开即视为已查看：同时清官方共享未读与插件账本未读水位，避免数字互相打架
+					if (nativeAvailable) markNativeAllRead(nativeMap);
+					markAllRead(runStore);
+				}
+				setPopOpen(!popOpen);
 			}
 
 			return h("span", { className: "plp-wrap" },
@@ -1379,7 +1421,7 @@ window.__ModuleLoader__.load({
 							type: "button",
 							className: "pln-go",
 							"aria-label": tr("toast.actionLabel"),
-							onClick: function () { dismiss(t.id); openSession(t.sessionId); },
+							onClick: function () { dismiss(t.id); if (t.inboxId) rpc("dsh-task-capsule/inbox", "ack", { id: t.inboxId }).then(function () { return store.refresh(); }).catch(function () {}); openSession(t.sessionId); },
 						}, tr("toast.action"))) : null,
 					h("button", {
 						type: "button",
@@ -1556,6 +1598,13 @@ window.__ModuleLoader__.load({
 						on: cfg.allowRemoteAccess === true,
 						onToggle: function () { patch({ allowRemoteAccess: !(cfg.allowRemoteAccess === true) }); },
 					}),
+					cfg.allowRemoteAccess === true ? h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.allowedRemoteHosts")), h("div", { className: "pls-desc" }, tr("settings.allowedRemoteHostsDesc"))),
+						h("input", {
+							className: "pls-input", type: "text", defaultValue: cfg.allowedRemoteHosts || "", placeholder: tr("settings.allowedRemoteHostsPh"),
+							"aria-label": tr("settings.allowedRemoteHosts"),
+							onBlur: function (e) { patch({ allowedRemoteHosts: e.target.value.trim() }); },
+						})) : null,
 					h("div", { className: "pls-row" },
 						h("div", { className: "pls-label" }, h("div", null, tr("settings.cardDuration"))),
 						h("select", {
@@ -1592,7 +1641,7 @@ window.__ModuleLoader__.load({
 							h("input", {
 								className: "pls-input", type: "url", placeholder: tr("settings.webhookUrlPh"), defaultValue: cfg.webhookUrl || "",
 								"aria-label": tr("settings.webhookUrl"),
-								onBlur: function (e) { patch({ webhookUrl: e.target.value.trim() }); },
+								onBlur: function (e) { var u = e.target.value.trim(); if (u) patch({ webhookUrl: u }); },
 							}),
 							h("button", { type: "button", className: "pls-btn", onClick: testWebhook }, tr("settings.webhookTest"))),
 						h("div", { className: "pls-desc" }, tr("settings.webhookHint")),
@@ -1601,13 +1650,18 @@ window.__ModuleLoader__.load({
 					h("div", { className: "pls-h" }, tr("settings.sectionInbox")),
 					h(SwitchRow, {
 						label: tr("settings.inboxEnabled"), desc: tr("settings.inboxEnabledDesc"),
-						on: cfg.inboxEnabled !== false,
-						onToggle: function () { patch({ inboxEnabled: !(cfg.inboxEnabled !== false) }); },
+						on: cfg.inboxEnabled === true,
+						onToggle: function () { patch({ inboxEnabled: !(cfg.inboxEnabled === true) }); },
+					}),
+					h(SwitchRow, {
+						label: tr("settings.inboxIncludeCompleted"), desc: tr("settings.inboxIncludeCompletedDesc"),
+						on: cfg.inboxIncludeCompleted === true,
+						onToggle: function () { patch({ inboxIncludeCompleted: !(cfg.inboxIncludeCompleted === true) }); },
 					}),
 					h(SwitchRow, {
 						label: tr("settings.digestEnabled"), desc: tr("settings.digestEnabledDesc"),
-						on: cfg.digestEnabled !== false,
-						onToggle: function () { patch({ digestEnabled: !(cfg.digestEnabled !== false) }); },
+						on: cfg.digestEnabled === true,
+						onToggle: function () { patch({ digestEnabled: !(cfg.digestEnabled === true) }); },
 					}),
 					h("div", { className: "pls-row" },
 						h("div", { className: "pls-label" }, h("div", null, tr("settings.digestHour"))),
@@ -1617,8 +1671,8 @@ window.__ModuleLoader__.load({
 						}, [0, 6, 8, 9, 12, 18, 22].map(function (hr) { return h("option", { key: hr, value: String(hr) }, String(hr) + ":00"); }))),
 					h(SwitchRow, {
 						label: tr("settings.publishEnabled"), desc: tr("settings.publishEnabledDesc"),
-						on: cfg.publishEnabled !== false,
-						onToggle: function () { patch({ publishEnabled: !(cfg.publishEnabled !== false) }); },
+						on: cfg.publishEnabled === true,
+						onToggle: function () { patch({ publishEnabled: !(cfg.publishEnabled === true) }); },
 					}),
 					h("div", { className: "pls-row" },
 						h("div", { className: "pls-label" }, h("div", null, tr("settings.publishAllowlist")), h("div", { className: "pls-desc" }, tr("settings.publishAllowlistDesc"))),
@@ -1669,11 +1723,16 @@ window.__ModuleLoader__.load({
 			var retrying = retryState[0], setRetrying = retryState[1];
 			var msgState = react.useState("");
 			var msg = msgState[0], setMsg = msgState[1];
+			var seqRef = react.useRef(0);
+			var filterRef = react.useRef(filter);
+			filterRef.current = filter;
 
 			function load(offset, filt) {
-				var f = filt || filter;
+				var f = filt || filterRef.current;
+				var seq = ++seqRef.current;
 				setView(function (v) { return Object.assign({}, v, { loading: true, error: null }); });
 				rpc("dsh-task-capsule/inbox", "query", { limit: 20, offset: offset || 0, unreadOnly: f === "unread" }).then(function (data) {
+					if (seq !== seqRef.current) return;
 					setView(function (v) {
 						return {
 							loading: false, error: null,
@@ -1682,6 +1741,7 @@ window.__ModuleLoader__.load({
 						};
 					});
 				}).catch(function (e) {
+					if (seq !== seqRef.current) return;
 					setView(function (v) { return Object.assign({}, v, { loading: false, error: (e && e.message) || String(e) }); });
 				});
 			}
@@ -1690,16 +1750,24 @@ window.__ModuleLoader__.load({
 			react.useEffect(function () { if (open) load(0, filter); }, [open, filter, rev]);
 
 			function markAll() {
-				rpc("dsh-task-capsule/inbox", "read", {}).then(function () { return store.refresh(); }).then(function () { load(0, filter); }).catch(function (e) { setMsg((e && e.message) || String(e)); });
+				markNativeAllRead(nativeStatusMap);
+				rpc("dsh-task-capsule/notify", "read", {}).catch(function () {});
+				rpc("dsh-task-capsule/inbox", "read", {}).then(function () { return store.refresh(); }).then(function () { load(0, filterRef.current); }).catch(function (e) { setMsg((e && e.message) || String(e)); });
 			}
 			function ack(id) {
-				rpc("dsh-task-capsule/inbox", "ack", { id: id }).then(function () { return store.refresh(); }).then(function () { load(0, filter); }).catch(function (e) { setMsg((e && e.message) || String(e)); });
+				rpc("dsh-task-capsule/inbox", "ack", { id: id }).then(function () { return store.refresh(); }).then(function () { load(0, filterRef.current); }).catch(function (e) { setMsg((e && e.message) || String(e)); });
 			}
 			function act(rec, a) {
-				rpc("dsh-task-capsule/inbox", "read", { ids: [rec.id] }).then(function () { return store.refresh(); }).then(function () { load(0, filter); }).catch(function () { load(0, filter); });
+				rpc("dsh-task-capsule/inbox", "read", { ids: [rec.id] }).then(function () { return store.refresh(); }).then(function () { load(0, filterRef.current); }).catch(function () { load(0, filterRef.current); });
 				if (a.type === "open-session") openSession(a.value);
-				else if (a.type === "open-url") { try { window.open(a.value, "_blank", "noopener,noreferrer"); } catch (e) { /* ignore */ } }
-				else if (a.type === "open-ledger") { var el = document.querySelector(".pls-ledger-card"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+				else if (a.type === "open-url") {
+					try {
+						var u = new URL(a.value);
+						if ((u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password) window.open(u.href, "_blank", "noopener,noreferrer");
+					} catch (e) { /* 非法 URL 不打开 */ }
+				}
+				else if (a.type === "open-ledger") { try { window.dispatchEvent(new CustomEvent("dsh-task-capsule:open-ledger", { detail: { day: 1 } })); } catch (e) { /* ignore */ } }
+				else if (a.type === "open-inbox") { /* 已在收件箱面板中 */ }
 			}
 			function retry(rec) {
 				setRetrying(rec.id); setMsg("");
@@ -1710,21 +1778,21 @@ window.__ModuleLoader__.load({
 				}).then(function () { load(0, filter); }).catch(function (e) { setMsg(tr("inbox.retryFailed") + ((e && e.message) || String(e))); }).then(function () { setRetrying(""); });
 			}
 
-			var unread = view.unread != null ? view.unread : ((inboxMeta && inboxMeta.unread) || 0);
+			var unread = open ? (view.unread != null ? view.unread : ((inboxMeta && inboxMeta.unread) || 0)) : ((inboxMeta && inboxMeta.unread) || 0);
 			var list = view.records || [];
 			return h("div", { className: "pls-card pls-inbox-card" },
 				h("button", {
-					type: "button", className: "pls-ledger-bar", "aria-expanded": open ? "true" : "false",
-					onClick: function () { var next = !open; setOpen(next); if (next) load(0, filter); },
+					type: "button", className: "pls-ledger-bar", "aria-expanded": open ? "true" : "false", "aria-controls": "pls-inbox-body",
+					onClick: function () { setOpen(!open); },
 				},
 					h("span", { className: "plb-title" }, tr("inbox.title")),
 					unread > 0 ? h("span", { className: "plb-chip plb-chip-acc" }, unread + tr("inbox.unreadSuffix")) : null,
 					h("span", { style: { flex: "1" } }),
 					h("span", { className: "plb-arrow", "aria-hidden": "true" }, open ? tr("ledger.collapse") : tr("ledger.expand"))),
-				open ? h("div", null,
+				open ? h("div", { id: "pls-inbox-body", role: "region", "aria-label": tr("inbox.title") },
 					h("div", { className: "pls-daynav" },
-						h("button", { type: "button", className: "pls-btn" + (filter === "all" ? " on" : ""), onClick: function () { setFilter("all"); } }, tr("inbox.all")),
-						h("button", { type: "button", className: "pls-btn" + (filter === "unread" ? " on" : ""), onClick: function () { setFilter("unread"); } }, tr("inbox.unreadOnly")),
+						h("button", { type: "button", className: "pls-btn" + (filter === "all" ? " on" : ""), "aria-pressed": filter === "all" ? "true" : "false", onClick: function () { setFilter("all"); } }, tr("inbox.all")),
+						h("button", { type: "button", className: "pls-btn" + (filter === "unread" ? " on" : ""), "aria-pressed": filter === "unread" ? "true" : "false", onClick: function () { setFilter("unread"); } }, tr("inbox.unreadOnly")),
 						h("span", { style: { flex: "1" } }),
 						h("button", { type: "button", className: "pls-btn", onClick: function () { load(0, filter); } }, tr("inbox.refresh")),
 						unread > 0 ? h("button", { type: "button", className: "pls-btn", onClick: markAll }, tr("inbox.allRead")) : null),
@@ -1752,7 +1820,7 @@ window.__ModuleLoader__.load({
 								!rec.ackedAt ? h("button", { type: "button", className: "pls-btn", onClick: function () { ack(rec.id); } }, tr("inbox.ack")) : null));
 					}),
 					(!view.loading && list.length === 0) ? h("div", { className: "pls-desc" }, tr("inbox.empty")) : null,
-					list.length < view.total ? h("button", { type: "button", className: "pls-btn", onClick: function () { load(list.length, filter); } }, view.loading ? tr("ledger.loading") : tr("ledger.loadMore") + (view.total - list.length) + tr("ledger.loadMoreClose")) : null) : null);
+					list.length < view.total ? h("button", { type: "button", className: "pls-btn", onClick: function () { if (!view.loading) load(list.length, filterRef.current); } }, view.loading ? tr("ledger.loading") : tr("ledger.loadMore") + (view.total - list.length) + tr("ledger.loadMoreClose")) : null) : null);
 		}
 
 		// 账本面板：今日汇总 + 最近记录 + 详情 + 复制摘要，挂在设置区里（不新开页面，守住一寸地）
@@ -1800,7 +1868,9 @@ window.__ModuleLoader__.load({
 				];
 				rows.push(line.map(function (v) {
 					v = String(v);
-					return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+					// 防 CSV 公式注入：Excel/WPS 会执行以 = + - @ 或制表符/回车开头的单元格
+					if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+					return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 				}).join(","));
 			}
 			return "\uFEFF" + rows.join("\r\n");
@@ -1871,6 +1941,16 @@ window.__ModuleLoader__.load({
 
 			react.useEffect(function () { fetchToday(); }, []);
 			react.useEffect(function () { if (open && view.day === 0 && view.records.length === 0 && !view.loading) fetchRange(0, view.span, 0, view.query, view.onlyFail, view.workspace); }, [open]);
+			react.useEffect(function () {
+				function onOpenLedger(e) {
+					var d = (e && e.detail) || {};
+					setOpen(true);
+					fetchRange(typeof d.day === "number" ? d.day : 1, 1, 0, "", !!d.onlyFail, "");
+					setTimeout(function () { var el = document.querySelector(".pls-ledger-card"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+				}
+				window.addEventListener("dsh-task-capsule:open-ledger", onOpenLedger);
+				return function () { window.removeEventListener("dsh-task-capsule:open-ledger", onOpenLedger); };
+			}, []);
 
 			function exportDay(fmt) {
 				var b = bounds(view.day, view.span);

@@ -290,6 +290,9 @@ export function createLedger({ log = console, getRetention } = {}) {
     const out = []
     for (const item of open.active) {
       if (!item || !item.sessionId) continue
+      // 已完成但 open.json 尚未清理的会话：已有更晚/相同结束时刻的记录，不再伪造 interrupted
+      const lastSeen = Number(item.lastActivityAt) || Number(open.at) || Date.now()
+      if (records.some((r) => r.sessionId === item.sessionId && (Number(r.endTime) || 0) >= lastSeen)) continue
       out.push(append({
         sessionId: item.sessionId,
         title: item.title || '',

@@ -10,7 +10,8 @@ export function setupRunstate(ctx, tracker) {
       path: '/dsh-task-capsule/runstate',
       async handler(req, res) {
         try {
-          assertTrustedRequest(req, readConfig(ctx).allowRemoteAccess === true) // 先过信任门，再读任何内容
+          const _rc = readConfig(ctx); assertTrustedRequest(req, _rc.allowRemoteAccess === true, _rc.allowedRemoteHosts || '') // 先过信任门，再读任何内容
+          if (req.method && String(req.method).toUpperCase() !== 'POST') return sendJson(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'POST only' } })
           const url = new URL(req.url || '/', 'http://dsh.internal')
           const method = url.pathname.replace(/^\/dsh-task-capsule\/runstate\/?/, '').split('/')[0] || ''
           await readBody(req) // 读空请求体，避免连接上残留未消费数据

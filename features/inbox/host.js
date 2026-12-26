@@ -118,7 +118,8 @@ export function setupInbox(ctx, tracker, inbox) {
       const cfg = readConfig(ctx)
       if (cfg.inboxEnabled === false) return
       const ok = rec.endReason === 'completed'
-      if (ok ? cfg.notifyOnComplete === false : cfg.notifyOnError === false) return
+      if (ok) { if (cfg.inboxIncludeCompleted !== true) return }
+      else if (cfg.notifyOnError === false) return
       inbox.publish(taskNotificationInput(rec))
     } catch (e) { console.warn('[dsh-task-capsule] inbox task publish error:', (e && e.message) || String(e)) }
   }))
@@ -175,7 +176,8 @@ export function setupInbox(ctx, tracker, inbox) {
       async handler(req, res) {
         try {
           const cfg = readConfig(ctx)
-          assertTrustedRequest(req, cfg.allowRemoteAccess === true)
+          assertTrustedRequest(req, cfg.allowRemoteAccess === true, cfg.allowedRemoteHosts || '')
+          if (req.method && String(req.method).toUpperCase() !== 'POST') return sendJson(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'POST only' } })
           const url = new URL(req.url || '/', 'http://dsh.internal')
           const method = url.pathname.replace(/^\/dsh-task-capsule\/inbox\/?/, '').split('/')[0] || ''
           const payload = await readBody(req)
@@ -184,7 +186,9 @@ export function setupInbox(ctx, tracker, inbox) {
             return sendJson(res, 200, { ok: true, data: inbox.list(payload) })
           }
           if (method === 'read') {
-            return sendJson(res, 200, { ok: true, data: inbox.markRead(payload) })
+            const result = inbox.markRead(payload)
+            if (result.error) return sendJson(res, 400, { ok: false, error: { code: 'bad-request', message: result.error } })
+            return sendJson(res, 200, { ok: true, data: result })
           }
           if (method === 'ack') {
             const id = typeof payload.id === 'string' ? payload.id : ''
@@ -193,12 +197,13 @@ export function setupInbox(ctx, tracker, inbox) {
             return sendJson(res, 200, { ok: true, data: { record: rec, unread: inbox.unreadCount() } })
           }
           if (method === 'publish') {
-            const src = String(payload && payload.source || '')
-            const gate = allowExternalPublish(cfg, src)
-            if (!gate.ok) return sendJson(res, gate.status, { ok: false, error: { code: gate.code, message: gate.message } })
+            // 先归一化再校验：避免 " task-capsule/run" 之类空白绕过保留命名空间与限流
             const norm = normalizeNotification(payload)
             if (!norm.ok) return sendJson(res, 400, { ok: false, error: { code: 'bad-request', message: norm.error } })
-            const result = inbox.publish(payload)
+            const safePayload = Object.assign({}, norm.value, { kind: 'plugin' })
+            const gate = allowExternalPublish(cfg, safePayload.source)
+            if (!gate.ok) return sendJson(res, gate.status, { ok: false, error: { code: gate.code, message: gate.message } })
+            const result = inbox.publish(safePayload)
             if (!result.ok) return sendJson(res, 400, { ok: false, error: { code: result.reason || 'bad-request', message: result.error || result.reason || 'publish failed' } })
             return sendJson(res, 200, { ok: true, data: { record: result.record, replaced: result.replaced } })
           }

@@ -243,5 +243,10 @@
 	"settings.publishEnabledDesc": "Exposes local /dsh-task-capsule/inbox/publish; validates source/size/actions, replaces same source + dedupeKey, limits to 20/min per source, reserves task-capsule/ namespace",
 	"settings.publishAllowlist": "Publisher source allowlist",
 	"settings.publishAllowlistDesc": "Comma-separated plugin source names; leave empty to allow any valid local source, e.g. dsh-mnemon,dsh-taskboard",
-	"settings.publishAllowlistPh": "Empty = no limit; e.g. dsh-mnemon,dsh-taskboard"
+	"settings.publishAllowlistPh": "Empty = no limit; e.g. dsh-mnemon,dsh-taskboard",
+	"settings.inboxIncludeCompleted": "Also record normal completions in inbox",
+	"settings.inboxIncludeCompletedDesc": "Off by default: only failures, waits, external plugin notifications and digest enter the inbox, preventing an unread entry for every completion",
+	"settings.allowedRemoteHosts": "Allowed remote hosts",
+	"settings.allowedRemoteHostsDesc": "Required when remote access is on; comma-separated hostnames without port, e.g. mymac.tailnet.ts.net. Empty rejects all non-loopback requests",
+	"settings.allowedRemoteHostsPh": "e.g. mymac.tailnet.ts.net"
 }

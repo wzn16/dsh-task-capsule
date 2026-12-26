@@ -44,21 +44,27 @@ export function denied(status, message) {
 }
 
 /** 请求信任门：默认只认回环；allowRemote=true 时允许「同源」的远程 Web（局域网 / Tailscale）。 */
-export function assertTrustedRequest(req, allowRemote = false) {
+export function assertTrustedRequest(req, allowRemote = false, allowedHosts = '') {
   const headers = (req && req.headers) || {}
   const host = String(headers.host || '')
   const origin = headers.origin
   const site = String(headers['sec-fetch-site'] || '')
   if (site === 'cross-site') throw denied(403, '跨站请求被拒绝')
   const loopback = LOOPBACK_HOST.test(host)
-  if (!loopback && allowRemote !== true) throw denied(403, '非本机 Host 被拒绝')
+  if (!loopback) {
+    if (allowRemote !== true) throw denied(403, '非本机 Host 被拒绝')
+    // 远程模式必须显式配置允许的 Host（不含端口），不再信任任意 Origin==Host（防 DNS rebinding/伪造头）
+    const hostname = host.replace(/^\[|\]:\d+$|:\d+$/g, '').toLowerCase()
+    const allow = String(allowedHosts || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+    const ok = allow.includes(hostname) || allow.includes(host.toLowerCase())
+    if (!ok) throw denied(403, '远程 Host 不在白名单中')
+  }
   if (origin) {
     let parsed = null
     try { parsed = new URL(origin) } catch { throw denied(403, '跨源请求被拒绝') }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw denied(403, '跨源请求被拒绝')
     // Origin 必须与本请求 authority 完全一致：不能只认回环网段（会放行同机其它端口的页面）
     if (parsed.host !== host) throw denied(403, '跨源请求被拒绝')
-    if (!loopback && allowRemote !== true) throw denied(403, '跨源请求被拒绝')
   }
 }
 

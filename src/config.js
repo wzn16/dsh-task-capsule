@@ -25,6 +25,7 @@ export function defaultConfig() {
     migratedFromDock: false,
     // P1：远程同源 Web 访问（局域网 / Tailscale / 手机）默认关闭，保持只认回环
     allowRemoteAccess: false,
+    allowedRemoteHosts: '', // 开启远程访问时允许的 Host 白名单（逗号分隔，不含端口）
     // P1：下拉里折叠“Agent lead sent a message”这类自动消息会话
     hideAutomatedSessions: true,
     // P0/P1：账本保留策略（当前 + 2 代轮转，各自受这两个上限约束）
@@ -37,10 +38,11 @@ export function defaultConfig() {
     webhookType: 'auto',
     webhookUrl: '',
     // 1.5：结构化通知收件箱 / 每日任务摘要 / 其它插件投递接口
-    inboxEnabled: true,
-    digestEnabled: true,
+    inboxEnabled: false, // 1.5.1：实验性功能默认关闭，避免未读膨胀
+    inboxIncludeCompleted: false, // 收件箱默认不写正常完成，只写失败/等待/外部通知
+    digestEnabled: false,
     digestHour: 8,
-    publishEnabled: true,
+    publishEnabled: false,
     publishAllowlist: '', // 逗号分隔的来源白名单；空 = 允许任意合法本地来源（保留 task-capsule/ 命名空间）
   }
 }
@@ -49,8 +51,8 @@ const CONFIG_TYPES = {
   notifyOnComplete: 'boolean', notifyOnError: 'boolean', notifyOnConfirm: 'boolean', notifyOnAsk: 'boolean',
   leaderOnlyCards: 'boolean', systemNotify: 'boolean', systemNotifyAlways: 'boolean', soundNotify: 'boolean',
   allowRemoteAccess: 'boolean', hideAutomatedSessions: 'boolean', showReplyPreview: 'boolean', webhookEnabled: 'boolean',
-  webhookType: 'string', webhookUrl: 'string', publishAllowlist: 'string',
-  inboxEnabled: 'boolean', digestEnabled: 'boolean', publishEnabled: 'boolean',
+  webhookType: 'string', webhookUrl: 'string', publishAllowlist: 'string', allowedRemoteHosts: 'string',
+  inboxEnabled: 'boolean', inboxIncludeCompleted: 'boolean', digestEnabled: 'boolean', publishEnabled: 'boolean',
   notifyStayMs: 'number', ledgerMaxRecords: 'number', ledgerMaxBytes: 'number', digestHour: 'number',
   soundEffect: 'string', preset: 'string', migratedFromDock: 'boolean',
 }
@@ -80,6 +82,9 @@ export function applyConfig(cfg, src) {
       }
       else if (key === 'publishAllowlist') {
         cfg[key] = String(v || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(x)).slice(0, 50).join(',')
+      }
+      else if (key === 'allowedRemoteHosts') {
+        cfg[key] = String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9][a-z0-9.:-]{0,120}$/.test(x)).slice(0, 20).join(',')
       }
     }
   }
@@ -140,6 +145,9 @@ export function updateConfig(ctx, payload) {
       }
       else if (key === 'publishAllowlist') {
         cfg[key] = String(v || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(x)).slice(0, 50).join(',')
+      }
+      else if (key === 'allowedRemoteHosts') {
+        cfg[key] = String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9][a-z0-9.:-]{0,120}$/.test(x)).slice(0, 20).join(',')
       }
     }
   }

@@ -243,5 +243,10 @@
 	"settings.publishEnabledDesc": "开放本地 /dsh-task-capsule/inbox/publish 接口；校验来源/长度/动作，同来源同 dedupeKey 替换、20 条/分钟限流，task-capsule/ 命名空间保留",
 	"settings.publishAllowlist": "投递来源白名单",
 	"settings.publishAllowlistDesc": "逗号分隔的插件来源名；留空允许任意合法本地来源，例如 dsh-mnemon,dsh-taskboard",
-	"settings.publishAllowlistPh": "留空 = 不限制；如 dsh-mnemon,dsh-taskboard"
+	"settings.publishAllowlistPh": "留空 = 不限制；如 dsh-mnemon,dsh-taskboard",
+	"settings.inboxIncludeCompleted": "收件箱也记录正常完成",
+	"settings.inboxIncludeCompletedDesc": "默认关闭：仅失败、等待、外部插件通知与摘要进入收件箱，避免每完成一次就多一条未读",
+	"settings.allowedRemoteHosts": "允许远程访问的 Host 白名单",
+	"settings.allowedRemoteHostsDesc": "开启远程访问后必填，逗号分隔不含端口，例如 mymac.tailnet.ts.net；留空将拒绝所有非回环请求",
+	"settings.allowedRemoteHostsPh": "例如 mymac.tailnet.ts.net"
 }

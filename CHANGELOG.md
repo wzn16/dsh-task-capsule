@@ -2,6 +2,23 @@
 
 版本以 `package.json` 为准；破坏性变更留到 2.0（见 [ROADMAP](ROADMAP.md)）。
 
+## 1.5.1
+
+修复点：未读清空与专家评审发现的 P0/P1 问题。
+
+- **未读不清**：空闲胶囊展开时同时清除官方 `uiSession.sessionStatus` 全部 `completionUnread`（逐个 `mark(id,false)`，并乐观更新本地显示）与插件账本未读水位；原生 `readingReady` 未就绪时回落到插件自有未读。
+- **收件箱折叠徽标**：折叠状态始终取宿主轮询的 `inbox.unread`，不再冻结在展开时的旧值。
+- **发布安全**：`/inbox/publish` 先归一化再校验，封堵前导空白绕过 `task-capsule/` 保留命名空间与限流桶；外部来源强制 `kind:"plugin"`；非法 `ids` 的 `read` 请求返回 400；所有路由只接受 POST。
+- **webhook 业务错误**：钉钉 `errcode` / 飞书 `code`/`StatusCode` 非 0 时按失败记录，不再被 HTTP 200 误判为已发送；webhook 请求禁用自动重定向。
+- **账本恢复去重**：完成/开始时强制刷新 `open.json`；`recoverOpen` 跳过已有完成记录的会话，避免重启后伪造 `interrupted`。
+- **多标签租约**：leader TTL 由 4s 提升到 30s，覆盖空闲 8s / 错误 15s 轮询与后台节流。
+- **默认收敛**：`inboxEnabled` / `digestEnabled` / `publishEnabled` 默认改为关；新增 `inboxIncludeCompleted` 默认关（收件箱只记录失败/等待/外部通知，不再为每次正常完成建未读）。设置页标为实验性；需要时再开启。
+- **安全加固**：远程访问必须同时配置 `allowedRemoteHosts` 白名单；webhook 阻止私网/回环/localhost 目标并禁用自动重定向；`/notify/status` 不再回显 webhook URL（含 token），只回 `hasWebhookUrl`；`/notify/read` 忽略客户端传入时间；CSV 导出防公式注入。
+- **状态同步**：展开空闲胶囊/收件箱“全部已读”同时清官方共享未读、账本水位与收件箱未读；外部通知 toast 点击会回写收件箱已确认；`makeStore.refresh` 支持在途请求后的尾随刷新。
+- **收件箱稳健性**：加载时复验结构与动作（丢弃非法 `open-url` 等）；读失败进入只读并拒绝覆盖；写失败回滚内存并报错；同 dedupeKey 替换后重载保持置顶；折叠徽标取权威未读数。
+- **UI 细节**：收件箱请求序号防竞态、展开不再双请求；摘要“打开账本”事件直达昨日并展开；补 `aria-pressed`/`aria-controls`/`role=region` 等可访问性；`open-url` 客户端再次校验协议。
+- **测试**：新增 3 条（发布安全与非法 ids、webhook 业务错误、open.json 假恢复），共 33 条。
+
 ## 1.5.0
 
 通知收件箱与插件生态衔接（承接 DeepSeek Harness Discussion #16528）。

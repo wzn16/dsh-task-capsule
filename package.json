@@ -1,7 +1,7 @@
 {
   "name": "dsh-task-capsule",
-  "version": "1.5.0",
-  "description": "DeepSeek Harness task capsule, ledger & notification inbox — session-header run status, completion/approval alerts, persistent history with wait stats, project filter, daily digest, plugin notify API and webhooks.",
+  "version": "1.5.1",
+  "description": "DeepSeek Harness task capsule, ledger & optional experimental notification inbox — session-header run status, completion/approval alerts, persistent history with wait stats, project filter, webhooks.",
   "type": "module",
   "main": "index.js",
   "files": [

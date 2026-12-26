@@ -276,9 +276,10 @@ test('账本：达到条数上限整代轮转，保留两代', () => {
 test('信任门：默认拒绝远程；显式 allowRemote 时只放行同源', () => {
   const remote = { headers: { host: '192.168.1.9:64874', origin: 'http://192.168.1.9:64874', 'sec-fetch-site': 'same-origin' } }
   assert.throws(() => core.assertTrustedRequest(remote), /非本机 Host/)
-  assert.doesNotThrow(() => core.assertTrustedRequest(remote, true))
+  assert.throws(() => core.assertTrustedRequest(remote, true), /远程 Host 不在白名单/)
+  assert.doesNotThrow(() => core.assertTrustedRequest(remote, true, '192.168.1.9'))
   const cross = { headers: { host: '192.168.1.9:64874', origin: 'http://evil.example', 'sec-fetch-site': 'same-site' } }
-  assert.throws(() => core.assertTrustedRequest(cross, true), /跨源请求/)
+  assert.throws(() => core.assertTrustedRequest(cross, true, '192.168.1.9'), /跨源请求/)
 })
 
 test('配置：webhook 默认关闭，URL 只接受 http(s)，类型白名单', async () => {
@@ -458,4 +459,52 @@ test('任务/等待通知对象：结构化字段与动作合法', async () => {
   assert.equal(w.dedupeKey, 'wait:confirm:s1:a1')
   assert.equal(w.level, 'warning')
   assert.equal(inboxMod.normalizeNotification(w).ok, true)
+})
+
+test('安全回归：发布闸门用归一化来源；markRead 非法 ids 拒绝', async () => {
+  const inboxMod = await import('../src/inbox.js')
+  const host = await import('../features/inbox/host.js')
+  const map = new Map()
+  const norm = inboxMod.normalizeNotification({ source: ' task-capsule/run ', title: 'x' })
+  assert.equal(norm.ok, true)
+  assert.equal(norm.value.source, 'task-capsule/run')
+  assert.equal(host.evaluatePublishGate({ inboxEnabled: true, publishEnabled: true, publishAllowlist: '' }, norm.value.source, map).code, 'reserved-source')
+  const dir = isolate()
+  const inbox = inboxMod.createInbox({ log: { warn() {}, error() {} } })
+  inbox.load()
+  inbox.publish({ source: 'dsh-demo', title: 't' })
+  const r = inbox.markRead({ ids: 'not-an-array' })
+  assert.equal(r.error, 'ids must be an array')
+  assert.equal(inbox.unreadCount(), 1)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('webhook：钉钉/飞书 HTTP 200 业务错误识别为失败', async () => {
+  const wh = await import('../features/webhook/host.js')
+  const oldFetch = globalThis.fetch
+  try {
+    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"errcode":310000,"errmsg":"keywords not in content"}' })
+    const a = await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', webhookType: 'dingtalk' }, 'T', 'B')
+    assert.equal(a.ok, false)
+    assert.ok(String(a.error).includes('keywords'))
+    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"code":19001,"msg":"param invalid"}' })
+    const b = await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/x', webhookType: 'feishu' }, 'T', 'B')
+    assert.equal(b.ok, false)
+    assert.ok(String(b.error).includes('invalid'))
+  } finally { globalThis.fetch = oldFetch }
+})
+
+test('账本恢复：已完成但 open.json 残留时不再伪造 interrupted', async () => {
+  const dir = isolate()
+  const ledgerMod = await import('../src/ledger.js')
+  const paths = ledgerMod.ledgerPaths()
+  fs.mkdirSync(paths.dir, { recursive: true })
+  fs.writeFileSync(paths.ledger, JSON.stringify({ schemaVersion: 1, sessionId: 's1', title: '已完成', endTime: 2000, endReason: 'completed' }) + '\n')
+  fs.writeFileSync(paths.open, JSON.stringify({ schemaVersion: 1, at: 2000, active: [{ sessionId: 's1', title: '已完成', startTime: 1000, lastActivityAt: 2000 }] }))
+  const l = ledgerMod.createLedger({ log: { warn() {}, error() {} } })
+  l.load()
+  const rec = l.recoverOpen()
+  assert.equal(rec.length, 0)
+  assert.equal(l.records().length, 1)
+  fs.rmSync(dir, { recursive: true, force: true })
 })

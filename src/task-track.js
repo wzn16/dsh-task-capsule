@@ -79,6 +79,13 @@ export function createTracker(ctx) {
   let lastWorkspaceRefresh = 0
   let refreshWorkspacesFn = null
 
+  function openSnapshotItems() {
+    return [...activeSessions.entries()].map(([sessionId, x]) => ({
+      sessionId, title: x.title || truncate(x.firstPrompt, 60) || '', startTime: x.startTime,
+      lastActivityAt: x.lastActivityAt, steps: x.steps, turns: x.turns, toolCalls: x.toolCalls,
+    }))
+  }
+
   function addActiveSession(sid, sessionQuery, extra = {}) {
     if (activeSessions.has(sid)) return activeSessions.get(sid)
     // 项目映射可能在插件启动时尚未就绪（或会话稍后才变为 live）：会话开始时补拉一次，节流 10s
@@ -115,6 +122,7 @@ export function createTracker(ctx) {
       ...extra,
     }
     activeSessions.set(sid, record)
+    try { ledger.saveOpen(openSnapshotItems(), Date.now(), true) } catch { /* ignore */ }
     getSessionTitle(sid, sessionQuery).then((title) => {
       const s = activeSessions.get(sid)
       if (s) s.title = title
@@ -164,6 +172,8 @@ export function createTracker(ctx) {
     for (const qid of session.questions.keys()) emitWaitResolved({ sessionId: sid, kind: 'ask', id: qid })
     // 落盘优先：先写账本再广播，浏览器刷新/重启也能看到这条
     const saved = ledger.append(record)
+    // 收尾立即强制刷新 open.json，避免已完成会话被下一次重启误判为 interrupted
+    try { ledger.saveOpen(openSnapshotItems(), endTime, true) } catch { /* ignore */ }
     completedSessions.unshift(saved)
     if (completedSessions.length > MAX_COMPLETED) completedSessions.pop()
     for (const fn of finishListeners) {

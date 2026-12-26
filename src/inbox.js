@@ -81,6 +81,8 @@ export function createInbox({ log = console, getConfig } = {}) {
   let records = []
   let loaded = false
   let lastUpdatedAt = 0
+  let readOnly = false
+  let loadError = ''
 
   function cfgEnabled() {
     try {
@@ -93,7 +95,10 @@ export function createInbox({ log = console, getConfig } = {}) {
     if (loaded) return records
     loaded = true
     let text = ''
-    try { text = fs.readFileSync(files.file, 'utf8') } catch { records = []; return records }
+    try { text = fs.readFileSync(files.file, 'utf8') } catch (e) {
+      if (e && e.code !== 'ENOENT') { readOnly = true; loadError = (e && e.message) || String(e) }
+      records = []; return records
+    }
     const now = Date.now()
     const seen = new Set()
     for (const line of text.split('\n')) {
@@ -104,19 +109,26 @@ export function createInbox({ log = console, getConfig } = {}) {
         if (!r || typeof r !== 'object' || !r.id || !r.source || !r.title) continue
         if (r.expiresAt && r.expiresAt <= now) continue
         if (seen.has(r.id)) continue
-        seen.add(r.id)
+        // 加载时按当前 schema 复验：被篡改的 javascript: 等非法动作直接丢弃
+        const norm = normalizeNotification(r)
+        if (!norm.ok) continue
+        const v = norm.value
+        r.source = v.source; r.dedupeKey = v.dedupeKey; r.kind = v.kind; r.level = v.level
+        r.title = v.title; r.body = v.body; r.group = v.group; r.sessionId = v.sessionId
+        r.workspace = v.workspace; r.actions = v.actions; r.expiresAt = v.expiresAt
         if (!r.delivery || typeof r.delivery !== 'object') r.delivery = {}
-        if (!Array.isArray(r.actions)) r.actions = []
+        seen.add(r.id)
         records.push(r)
         lastUpdatedAt = Math.max(lastUpdatedAt, Number(r.updatedAt) || 0)
       } catch { /* 跳过坏行，不因单行损坏清空收件箱 */ }
     }
-    records.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+    records.sort((a, b) => (Number(b.sortAt) || Number(b.createdAt) || 0) - (Number(a.sortAt) || Number(a.createdAt) || 0))
     if (records.length > MAX_NOTIFICATIONS) records.length = MAX_NOTIFICATIONS
     return records
   }
 
   function save() {
+    if (readOnly) return false
     try {
       fs.mkdirSync(files.dir, { recursive: true, mode: 0o700 })
       let text = records.map((r) => JSON.stringify(r)).join('\n') + (records.length ? '\n' : '')
@@ -125,8 +137,10 @@ export function createInbox({ log = console, getConfig } = {}) {
         text = records.map((r) => JSON.stringify(r)).join('\n') + '\n'
       }
       atomicWrite(files.file, text)
+      return true
     } catch (e) {
       log.warn('[dsh-task-capsule] inbox save failed:', (e && e.message) || String(e))
+      return false
     }
   }
 
@@ -143,7 +157,9 @@ export function createInbox({ log = console, getConfig } = {}) {
    */
   function publish(input, opts = {}) {
     if (!loaded) load()
+    if (readOnly) return { ok: false, error: 'inbox read-only: ' + loadError }
     if (opts.respectEnabled !== false && !cfgEnabled()) return { ok: false, skipped: true, reason: 'disabled' }
+    const before = records.slice()
     const norm = normalizeNotification(input)
     if (!norm.ok) return { ok: false, error: norm.error }
     const v = norm.value
@@ -153,17 +169,17 @@ export function createInbox({ log = console, getConfig } = {}) {
       if (existing.ackedAt) {
         // 已确认的同一事件不反复打扰：内容有更新时只刷新文本，不重新变未读
         existing.title = v.title; existing.body = v.body; existing.level = v.level; existing.actions = v.actions
-        existing.updatedAt = now
+        existing.updatedAt = now; existing.sortAt = now
         lastUpdatedAt = now
-        save()
+        if (!save()) { records = before; return { ok: false, error: 'inbox save failed' } }
         return { ok: true, record: existing, replaced: true }
       }
       existing.title = v.title; existing.body = v.body; existing.level = v.level; existing.kind = v.kind
       existing.group = v.group; existing.sessionId = v.sessionId; existing.workspace = v.workspace
-      existing.actions = v.actions; existing.expiresAt = v.expiresAt; existing.updatedAt = now
+      existing.actions = v.actions; existing.expiresAt = v.expiresAt; existing.updatedAt = now; existing.sortAt = now
       records = [existing, ...records.filter((r) => r.id !== existing.id)]
       lastUpdatedAt = now
-      save()
+      if (!save()) { records = before; return { ok: false, error: 'inbox save failed' } }
       return { ok: true, record: existing, replaced: true }
     }
     const id = `${v.source}#${v.dedupeKey || 'auto:' + now + ':' + crypto.randomBytes(4).toString('hex')}`
@@ -182,6 +198,7 @@ export function createInbox({ log = console, getConfig } = {}) {
       actions: v.actions,
       createdAt: now,
       updatedAt: now,
+      sortAt: now,
       expiresAt: v.expiresAt,
       readAt: null,
       ackedAt: null,
@@ -190,12 +207,13 @@ export function createInbox({ log = console, getConfig } = {}) {
     records.unshift(record)
     if (records.length > MAX_NOTIFICATIONS) records.length = MAX_NOTIFICATIONS
     lastUpdatedAt = now
-    save()
+    if (!save()) { records = before; return { ok: false, error: 'inbox save failed' } }
     return { ok: true, record, replaced: false }
   }
 
   function markRead(opts = {}) {
     if (!loaded) load()
+    if (opts.ids !== undefined && !Array.isArray(opts.ids)) return { changed: 0, unread: unreadCount(), error: 'ids must be an array' }
     const now = Date.now()
     const ids = Array.isArray(opts.ids) ? new Set(opts.ids) : null
     let changed = 0
@@ -295,6 +313,7 @@ export function createInbox({ log = console, getConfig } = {}) {
     exists,
     get,
     records: () => records.slice(),
+    readOnly: () => readOnly,
     updatedAt: () => lastUpdatedAt,
     paths: files,
     clearForTests() { records = []; lastUpdatedAt = 0; loaded = true },
