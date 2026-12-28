@@ -102,7 +102,7 @@ grep -n '"dsh-task-capsule"' package.json               # 依赖与 dsh.profile.
 | 账本保留规模 | 5,000 条 / 8 MB | 当前代 + 两代轮转（`ledger.jsonl` / `ledger.1.jsonl` / `ledger.2.jsonl`），各自受上限约束，到上限整代搬迁；设置页另有 1,000 条/2 MB 与 20,000 条/32 MB 档 |
 | 完成卡显示回复首行 | 关 | 开启后才把助手回复首行（≤120 字）写入 `replyPreview` 并用于通知/推送；关闭时账本不存助手正文 |
 | 宿主侧 webhook | 关 | 支持钉钉机器人 / 飞书机器人 / ntfy / 通用 JSON；完成、出错、等待批准、等待选择都会推送；URL 含 token 只存本机、不写日志 |
-| 官方 sessionStatus 共享未读 | 自动 | 0.3+ 宿主有 `uiSession.sessionStatus` 时用它显示未读并停止“展开全部已读”；旧宿主回落插件自有已读水位，不增加硬依赖 |
+| 官方 sessionStatus 共享未读 | 自动 | 0.4.0-rc.1 使用 `uiSession:sessionStatus`，0.3 使用 `uiSession.sessionStatus`（双键兼容）；缺失时回落插件自有已读水位，不增加硬依赖 |
 | 账本按项目筛选 | 自动 | tracker 从 `sessionQuery.listSessions()` 的 `header.cwd` 取项目并回填旧记录；面板下拉筛项目，查询接口支持 `workspace` / `__none__` |
 | 持久通知收件箱（实验性） | 关 | 默认关闭；开启后只记录失败/等待/外部插件通知（正常完成默认不写，可单独开 `inboxIncludeCompleted`），支持已读/确认、来源、级别、动作与 webhook 投递状态 |
 | 每日任务摘要（实验性） | 关 | 开启后宿主启动（默认 8:00 之后）从账本补算昨日摘要并生成一条非会话通知；每 30 分钟检查跨天，无需后台守护进程 |

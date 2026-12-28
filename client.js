@@ -921,10 +921,8 @@ window.__ModuleLoader__.load({
 		function attachNativeStatus(ctx) {
 			try {
 				if (!ctx || typeof ctx.inject !== "function") return;
-				ctx.inject(["uiSession", "uiSession.sessionStatus"], function (scope) {
-					var svc = null;
-					try { svc = scope.uiSession && scope.uiSession.sessionStatus; } catch (e) { svc = null; }
-					if (!svc || typeof svc.getSnapshot !== "function") return;
+				var attachSvc = function (svc, scope) {
+					if (!svc || typeof svc.getSnapshot !== "function" || svc === nativeStatusSvc) return;
 					nativeStatusSvc = svc;
 					var rr = svc.readingReady;
 					var syncReadingReady = function () {
@@ -939,15 +937,24 @@ window.__ModuleLoader__.load({
 					publish();
 					var unsub = typeof svc.subscribe === "function" ? svc.subscribe(publish) : null;
 					var unsubReady = rr && typeof rr.subscribe === "function" ? rr.subscribe(publish) : null;
-					scope.effect(function () {
-						return function () {
-							if (unsub) { try { unsub(); } catch (e) { /* ignore */ } }
-							if (unsubReady) { try { unsubReady(); } catch (e) { /* ignore */ } }
-							nativeStatusSvc = null;
-							nativeStatusMap = null; nativeStatusReady = false; nativeReadingReady = false; emitNativeStatus();
-						};
-					});
-				});
+					var cleanup = function () {
+						if (unsub) { try { unsub(); } catch (e) { /* ignore */ } }
+						if (unsubReady) { try { unsubReady(); } catch (e) { /* ignore */ } }
+						if (nativeStatusSvc === svc) nativeStatusSvc = null;
+						nativeStatusMap = null; nativeStatusReady = false; nativeReadingReady = false; emitNativeStatus();
+					};
+					if (scope && typeof scope.effect === "function") scope.effect(function () { return cleanup; });
+					else if (ctx && typeof ctx.effect === "function") ctx.effect(function () { return cleanup; });
+				};
+				var bindFromScope = function (scope) {
+					var svc = null;
+					try { svc = scope.uiSession && scope.uiSession.sessionStatus; } catch (e) { svc = null; }
+					if (!svc || typeof svc.getSnapshot !== "function") return;
+					attachSvc(svc, scope);
+				};
+				// DSH 0.4.0 起服务键改为 uiSession:sessionStatus；0.3 仍用 uiSession.sessionStatus，二者都尝试，首次绑定生效
+				try { ctx.inject(["uiSession", "uiSession:sessionStatus"], bindFromScope); } catch (e) { /* 旧宿主没有冒号键 */ }
+				try { ctx.inject(["uiSession", "uiSession.sessionStatus"], bindFromScope); } catch (e) { /* 新宿主没有点号键 */ }
 			} catch (e) { console.warn("[dsh-task-capsule] native sessionStatus unavailable, using local unread:", e && e.message); }
 		}
 		function nativeUnreadCount(map) {

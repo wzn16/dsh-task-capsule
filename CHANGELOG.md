@@ -2,6 +2,14 @@
 
 版本以 `package.json` 为准；破坏性变更留到 2.0（见 [ROADMAP](ROADMAP.md)）。
 
+## 1.5.2
+
+适配 DSH 0.4.0-rc.1。
+
+- **sessionStatus 服务键变更**：0.4.0 起官方把 `uiSession.sessionStatus` 改为 `uiSession:sessionStatus`（点号→冒号）。客户端现在双键尝试：优先/同时尝试 `["uiSession","uiSession:sessionStatus"]` 与旧 `["uiSession","uiSession.sessionStatus"]`，以实际可用的服务为准；0.3 旧宿主仍兼容，0.4.0-rc.1 恢复官方共享未读与 `mark(id,false)` 清未读链路。
+- **兼容性验证**：当前桌面宿主 0.4.0-rc.1 上 `check-host-symbols` 7/7 命中（asar 10420 文件）、`smoke`、`unit 33/33`、`locale` 通过；账本/工作区/活跃快照持续写入。
+- 冒烟脚本新增断言：client.js 必须同时保留新旧两个 sessionStatus 服务键字符串，防止后续删掉旧兼容或漏掉新键。
+
 ## 1.5.1
 
 修复点：未读清空与专家评审发现的 P0/P1 问题。

@@ -56,5 +56,11 @@ for (const [label, got] of [['client.js id', clientId], ['cordis.patch.yml id', 
   }
 }
 
+// sessionStatus 双键兼容：0.4.0-rc.1 服务键为冒号，0.3 为点号；二者都必须在 client.js 中保留
+for (const key of ['uiSession:sessionStatus', 'uiSession.sessionStatus']) {
+  if (!clientText.includes(key)) { console.error('FAIL client.js 缺少 sessionStatus 兼容键:', key); bad++ }
+  else console.log('PASS sessionStatus 兼容键', key)
+}
+
 if (bad) { console.error('\n冒烟失败：' + bad + ' 项'); process.exit(1) }
 console.log('\n冒烟通过')
