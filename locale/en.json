@@ -248,5 +248,9 @@
 	"settings.inboxIncludeCompletedDesc": "Off by default: only failures, waits, external plugin notifications and digest enter the inbox, preventing an unread entry for every completion",
 	"settings.allowedRemoteHosts": "Allowed remote hosts",
 	"settings.allowedRemoteHostsDesc": "Required when remote access is on; comma-separated hostnames without port, e.g. mymac.tailnet.ts.net. Empty rejects all non-loopback requests",
-	"settings.allowedRemoteHostsPh": "e.g. mymac.tailnet.ts.net"
+	"settings.allowedRemoteHostsPh": "e.g. mymac.tailnet.ts.net",
+	"settings.advancedToggle": "Advanced settings (webhooks, remote access, data & experiments)",
+	"settings.advancedHide": "Hide advanced settings",
+	"settings.sectionAdvancedDetail": "Alert details",
+	"settings.sectionRemote": "Remote access"
 }

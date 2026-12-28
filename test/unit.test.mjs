@@ -1,5 +1,5 @@
 // dsh-task-capsule · 纯函数与降级路径测试（node --test）
-// 运行：node --test scripts/unit.test.mjs
+// 运行：node --test test/unit.test.mjs
 // 覆盖：账本解析/未读/汇总/清洗、schema 越界只读降级、信任门、预设表。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

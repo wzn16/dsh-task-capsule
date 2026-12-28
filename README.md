@@ -204,9 +204,9 @@ node scripts/gen-locale.mjs --check    # 只校验是否同步（提交前跑）
 npm run check                                                              # 前四条串起来跑一遍
 node scripts/check-host-symbols.mjs                                        # 升级 DSH 后先跑：宿主里 7 个平台符号还在不在
 node scripts/smoke.mjs                                                     # 模块装配 + 标识/平台符号一致
-node --test scripts/unit.test.mjs                                          # 15 条纯函数与降级路径
+node --test test/unit.test.mjs                                          # 33 条纯函数与降级路径
 node scripts/gen-locale.mjs --check                                        # locale/*.json 与 client.js 是否同步
-DSH_WEB_BASE=http://127.0.0.1:<port> bash scripts/security-regression.sh   # 路由信任门 4 条断言
+DSH_WEB_BASE=http://127.0.0.1:<port> bash test/security-regression.sh   # 路由信任门 4 条断言
 ```
 
 结构：`index.js`（Host 入口）、`src/task-track.js`（追踪器）、`src/ledger.js`（账本）、`src/config.js`（共享配置）、`src/platform.js`（平台符号）、`features/*`（只读路由 + webhook + inbox）、`src/inbox.js`（通知收件箱存储）、`scripts/repair-ledger.mjs`（账本自愈）、`client.js`（浏览器半部，手写 bundle 无构建链；可选消费官方 sessionStatus）。

@@ -248,5 +248,9 @@
 	"settings.inboxIncludeCompletedDesc": "默认关闭：仅失败、等待、外部插件通知与摘要进入收件箱，避免每完成一次就多一条未读",
 	"settings.allowedRemoteHosts": "允许远程访问的 Host 白名单",
 	"settings.allowedRemoteHostsDesc": "开启远程访问后必填，逗号分隔不含端口，例如 mymac.tailnet.ts.net；留空将拒绝所有非回环请求",
-	"settings.allowedRemoteHostsPh": "例如 mymac.tailnet.ts.net"
+	"settings.allowedRemoteHostsPh": "例如 mymac.tailnet.ts.net",
+	"settings.advancedToggle": "高级设置（推送、远程访问、数据与实验功能）",
+	"settings.advancedHide": "收起高级设置",
+	"settings.sectionAdvancedDetail": "提醒细节",
+	"settings.sectionRemote": "远程访问"
 }

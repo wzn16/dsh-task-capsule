@@ -35,10 +35,10 @@ git checkout v0.8.1      # 换成目标版本 tag
 node scripts/smoke.mjs
 
 # 2. 纯函数与降级路径是否正常
-node --test scripts/unit.test.mjs
+node --test test/unit.test.mjs
 
 # 3. 路由信任门是否还在守
-DSH_WEB_BASE=http://127.0.0.1:<端口> bash scripts/security-regression.sh
+DSH_WEB_BASE=http://127.0.0.1:<端口> bash test/security-regression.sh
 ```
 
 三条全绿说明插件自身没问题，再查宿主版本（`~/Library/Logs/DSH Desktop/harness.log`）或 `docs/FIELDS.md` 里的兼容表。

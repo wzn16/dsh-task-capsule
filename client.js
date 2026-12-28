@@ -170,6 +170,8 @@ window.__ModuleLoader__.load({
 				"phase.write": "输出中",
 				"pop.activeHead": "进行中任务 · 点击跳转",
 				"pop.recentHead": "最近完成 · 点击跳转",
+				"settings.advancedHide": "收起高级设置",
+				"settings.advancedToggle": "高级设置（推送、远程访问、数据与实验功能）",
 				"settings.allowRemote": "允许远程 Web 访问插件接口",
 				"settings.allowRemoteDesc": "默认只认本机回环。开启后允许同源（Origin 与 Host 一致）的局域网 / Tailscale / 手机页面使用胶囊与通知；请确保访问入口有登录保护",
 				"settings.allowedRemoteHosts": "允许远程访问的 Host 白名单",
@@ -230,11 +232,13 @@ window.__ModuleLoader__.load({
 				"settings.publishAllowlistPh": "留空 = 不限制；如 dsh-mnemon,dsh-taskboard",
 				"settings.publishEnabled": "允许其它插件投递通知",
 				"settings.publishEnabledDesc": "开放本地 /dsh-task-capsule/inbox/publish 接口；校验来源/长度/动作，同来源同 dedupeKey 替换、20 条/分钟限流，task-capsule/ 命名空间保留",
+				"settings.sectionAdvancedDetail": "提醒细节",
 				"settings.sectionChannels": "外部推送（webhook）",
 				"settings.sectionData": "账本与数据",
 				"settings.sectionHow": "怎么提醒",
 				"settings.sectionInbox": "通知收件箱与投递",
 				"settings.sectionIntensity": "提醒强度",
+				"settings.sectionRemote": "远程访问",
 				"settings.sectionWhat": "提醒什么",
 				"settings.showReplyPreview": "完成卡显示回复首行",
 				"settings.showReplyPreviewDesc": "默认关闭；仅开启时才把助手回复第一行写入账本，并用于完成通知卡/系统通知/推送（最长 120 字）",
@@ -417,6 +421,8 @@ window.__ModuleLoader__.load({
 				"phase.write": "Writing",
 				"pop.activeHead": "Running tasks · click to open",
 				"pop.recentHead": "Recently finished · click to open",
+				"settings.advancedHide": "Hide advanced settings",
+				"settings.advancedToggle": "Advanced settings (webhooks, remote access, data & experiments)",
 				"settings.allowRemote": "Allow remote web access to plugin routes",
 				"settings.allowRemoteDesc": "Loopback only by default. When on, same-origin LAN / Tailscale / mobile pages may use the capsule and alerts; keep the entry point protected by login",
 				"settings.allowedRemoteHosts": "Allowed remote hosts",
@@ -477,11 +483,13 @@ window.__ModuleLoader__.load({
 				"settings.publishAllowlistPh": "Empty = no limit; e.g. dsh-mnemon,dsh-taskboard",
 				"settings.publishEnabled": "Allow other plugins to publish notifications",
 				"settings.publishEnabledDesc": "Exposes local /dsh-task-capsule/inbox/publish; validates source/size/actions, replaces same source + dedupeKey, limits to 20/min per source, reserves task-capsule/ namespace",
+				"settings.sectionAdvancedDetail": "Alert details",
 				"settings.sectionChannels": "External push (webhook)",
 				"settings.sectionData": "Ledger & data",
 				"settings.sectionHow": "How to alert",
 				"settings.sectionInbox": "Notification inbox & delivery",
 				"settings.sectionIntensity": "Alert level",
+				"settings.sectionRemote": "Remote access",
 				"settings.sectionWhat": "What to alert",
 				"settings.showReplyPreview": "Show first line of reply in completion card",
 				"settings.showReplyPreviewDesc": "Off by default; only when enabled, the first line of the assistant reply (max 120 chars) is saved to the ledger and used in completion cards/system notifications/webhooks",
@@ -660,6 +668,56 @@ window.__ModuleLoader__.load({
 			".pin-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,#111);}",
 			".pin-body{font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#555);}",
 			".pin-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}",
+			// ---- v1.6 视觉重做：原生感、轻层次、数据优先 ----
+			".plp-pill{padding:4px 11px 4px 9px;border-radius:10px;box-shadow:0 1px 2px rgb(0 0 0/.05);transition:border-color .15s,background .15s,box-shadow .15s;font-weight:500;letter-spacing:.005em;}",
+			".plp-pill:hover{box-shadow:0 2px 8px rgb(0 0 0/.08);background:var(--dsw-alias-bg-layer-1,#fff);}",
+			".plp-pill.plp-idle{opacity:1;color:var(--dsw-alias-label-secondary,#666);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f4f5f7) 60%,transparent);}",
+			".plp-pill.plp-run{border-color:color-mix(in srgb,var(--pl-accent) 28%,var(--dsw-alias-border-l1,#ddd));}",
+			".plp-pill.plp-wait{background:color-mix(in srgb,var(--pl-warn) 11%,var(--dsw-alias-bg-layer-1,#fff));}",
+			".plp-pop{width:360px;max-height:440px;overflow:auto;padding:8px;border-radius:16px;box-shadow:0 18px 56px rgb(0 0 0/.24);gap:1px;backdrop-filter:blur(18px);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 94%,transparent);}",
+			".plp-pop-head{padding:8px 10px 5px;font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--dsw-alias-label-tertiary,#888);}",
+			".plp-item{padding:8px 10px;border-radius:10px;gap:9px;min-height:34px;}",
+			".plp-item .t{font-weight:550;font-size:12.5px;}",
+			".plp-item .m{font-size:11px;opacity:.9;}",
+			".pln-toast{cursor:default;border-radius:14px;border-left-width:3px;padding:12px 32px 12px 14px;box-shadow:0 14px 44px rgb(0 0 0/.2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 96%,transparent);backdrop-filter:blur(16px);}",
+			".pln-title{font-size:13px;font-weight:650;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}",
+			".pln-meta{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.45;}",
+			".pln-go{border-radius:8px;padding:4px 11px;font-weight:550;}",
+			".pls-root{gap:14px;}",
+			".pls-hero{border-radius:16px;padding:16px 18px;border:1px solid color-mix(in srgb,var(--pl-accent) 18%,var(--dsw-alias-border-l1,#ddd));background:linear-gradient(135deg,color-mix(in srgb,var(--pl-accent) 9%,var(--dsw-alias-bg-layer-1,#fff)),var(--dsw-alias-bg-layer-1,#fff) 68%);display:flex;flex-direction:column;gap:6px;}",
+			".pls-hero-title{font-size:14px;font-weight:650;color:var(--dsw-alias-label-primary,#111);line-height:1.5;}",
+			".pls-hero-sub{font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary,#666);}",
+			".pls-root>.pls-card{order:4;}",
+			".pls-root>.pls-warnbox{order:1;}",
+			".pls-root>.pls-inbox-card{order:2;}",
+			".pls-root>.pls-ledger-card{order:3;}",
+			".pls-card{border-radius:14px;padding:14px 16px;gap:11px;border-color:var(--dsw-alias-border-l1,#ddd);box-shadow:0 1px 2px rgb(0 0 0/.03);}",
+			".pls-h{font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary,#111);letter-spacing:.01em;}",
+			".pls-desc{line-height:1.5;}",
+			".pls-row{gap:12px;padding:3px 0;}",
+			".pls-seg{border:none;background:var(--dsw-alias-bg-layer-2,#f4f5f7);border-radius:11px;padding:3px;gap:2px;}",
+			".pls-seg-btn{border-radius:8px;padding:6px 10px;font-size:12.5px;transition:background .15s,box-shadow .15s;}",
+			".pls-seg-btn+.pls-seg-btn{border-left:none;}",
+			".pls-seg-btn.on{background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 1px 3px rgb(0 0 0/.12);}",
+			".pls-sw{width:36px;height:20px;}",
+			".pls-sw::after{width:14px;height:14px;top:2px;left:2px;}",
+			".pls-sw.on::after{transform:translateX(16px);}",
+			".pls-sel{border-radius:8px;padding:5px 9px;min-height:28px;}",
+			".pls-input{border-radius:8px;padding:5px 9px;font-size:12px;min-height:28px;outline:none;box-sizing:border-box;}",
+			".pls-input:focus{border-color:color-mix(in srgb,var(--pl-accent) 55%,transparent);}",
+			".pls-btn{border-radius:8px;padding:4px 10px;transition:background .15s;}",
+			".plb-title{font-size:13.5px;}",
+			".plb-chip{border-radius:8px;padding:1px 8px;}",
+			".pls-daynav,.pls-filterrow{flex-wrap:wrap;}",
+			".pls-entry-head{padding:7px 0;}",
+			".pin-item{border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f5f5f5) 45%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-border-l1,#ddd) 80%,transparent);}",
+			".pls-ledger-card>.pls-ledger-bar,.pls-inbox-card>.pls-ledger-bar{padding:1px 0 2px;}",
+			// v1.6 简化设置页：默认只展示提醒与账本；高级设置折叠
+			".pls-root>.pls-card,.pls-root>.pls-ledger-card,.pls-root>.pls-inbox-card,.pls-root>.pls-warnbox{order:initial;}",
+			".pls-adv-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;border:1px dashed var(--dsw-alias-border-l2,#ccc);background:transparent;color:var(--dsw-alias-label-secondary,#666);border-radius:12px;padding:10px 14px;font-family:inherit;font-size:12px;cursor:pointer;text-align:left;}",
+			".pls-adv-toggle:hover{border-color:var(--pl-accent);color:var(--pl-accent);background:color-mix(in srgb,var(--pl-accent) 5%,transparent);}",
+			".pls-adv-body{display:flex;flex-direction:column;gap:14px;}",
+			".pls-adv-body .pls-card{order:initial;}",
 		].join("\n");
 
 		var cssTag = null;
@@ -1494,13 +1552,14 @@ window.__ModuleLoader__.load({
 			var store = useStore(notifyStore);
 			react.useEffect(function () { if (!store.snap) store.refresh(); }, [store]);
 			var cfg = (store.snap && store.snap.config) || null;
-			// 系统通知授权状态（纯前端读取 Notification.permission；授权动作后手动刷新）
 			var permState = react.useState(function () {
 				return (typeof window !== "undefined" && "Notification" in window) ? Notification.permission : "unsupported";
 			});
 			var perm = permState[0], setPerm = permState[1];
 			var whState = react.useState("");
 			var whMsg = whState[0], setWhMsg = whState[1];
+			var advState = react.useState(false);
+			var advOpen = advState[0], setAdvOpen = advState[1];
 			function testWebhook() {
 				setWhMsg(tr("settings.webhookTest") + "…");
 				rpc("dsh-task-capsule/notify", "webhook-test", {}).then(function (r) {
@@ -1516,90 +1575,60 @@ window.__ModuleLoader__.load({
 				});
 			}
 			if (!cfg) return h("div", { className: "pls-root" }, h("div", { className: "pls-intro" }, tr("settings.loading")));
-			return h("div", { className: "pls-root" },
-				h("div", { className: "pls-intro" },
-					tr("settings.intro1")),
-				h("div", { className: "pls-intro" },
-					tr("settings.intro2")),
+
+			var advanced = advOpen ? h("div", { className: "pls-adv-body" },
 				h("div", { className: "pls-card" },
-					h("div", { className: "pls-h" }, tr("settings.sectionIntensity")),
-					h("div", { className: "pls-seg" }, presetList().map(function (p) {
-						return h("button", {
-							type: "button",
-							key: p.id,
-							className: "pls-seg-btn" + (cfg.preset === p.id ? " on" : ""),
-							"aria-pressed": cfg.preset === p.id ? "true" : "false",
-							onClick: function () { patch({ preset: p.id }); },
-						}, p.label);
-					})),
-					h("div", { className: "pls-desc", style: { marginTop: "8px" } }, (presetList().filter(function (p) { return p.id === cfg.preset; })[0] || presetList()[1]).desc)),
-				h("div", { className: "pls-card" },
-					h("div", { className: "pls-h" }, tr("settings.sectionWhat")),
-					h(SwitchRow, {
-						label: tr("settings.notifyDone"), desc: tr("settings.notifyDoneDesc"),
-						on: cfg.notifyOnComplete !== false,
-						onToggle: function () { patch({ notifyOnComplete: cfg.notifyOnComplete === false }); },
-					}),
-					h(SwitchRow, {
-						label: tr("settings.notifyError"), desc: tr("settings.notifyErrorDesc"),
-						on: cfg.notifyOnError !== false,
-						onToggle: function () { patch({ notifyOnError: cfg.notifyOnError === false }); },
-					}),
-					h(SwitchRow, {
-						label: tr("settings.notifyConfirm"), desc: tr("settings.notifyConfirmDesc"),
-						on: cfg.notifyOnConfirm !== false,
-						onToggle: function () { patch({ notifyOnConfirm: cfg.notifyOnConfirm === false }); },
-					}),
-					h(SwitchRow, {
-						label: tr("settings.notifyAsk"), desc: tr("settings.notifyAskDesc"),
-						on: cfg.notifyOnAsk !== false,
-						onToggle: function () { patch({ notifyOnAsk: cfg.notifyOnAsk === false }); },
-					}),
+					h("div", { className: "pls-h" }, tr("settings.sectionAdvancedDetail")),
 					h(SwitchRow, {
 						label: tr("settings.showReplyPreview"), desc: tr("settings.showReplyPreviewDesc"),
 						on: cfg.showReplyPreview === true,
 						onToggle: function () { patch({ showReplyPreview: !(cfg.showReplyPreview === true) }); },
-					})),
-				h("div", { className: "pls-card" },
-					h("div", { className: "pls-h" }, tr("settings.sectionHow")),
-					h(SwitchRow, {
-						label: tr("settings.sound"), desc: tr("settings.soundDesc"),
-						on: cfg.soundNotify !== false,
-						onToggle: function () { patch({ soundNotify: cfg.soundNotify === false }); },
 					}),
-					h("div", { className: "pls-row" },
-						h("div", { className: "pls-label" }, h("div", null, tr("settings.soundEffect"))),
-						h("select", {
-							className: "pls-sel",
-							"aria-label": tr("settings.soundEffect"),
-							value: cfg.soundEffect || "chime",
-							onChange: function (e) { patch({ soundEffect: e.target.value }); },
-						},
-							h("option", { value: "chime" }, tr("settings.soundChime")),
-							h("option", { value: "ding" }, tr("settings.soundDing")))),
-					h(SwitchRow, {
-						label: tr("settings.systemNotify"), desc: tr("settings.systemNotifyDesc"),
-						on: !!cfg.systemNotify,
-						onToggle: function () {
-							var next = !cfg.systemNotify;
-							if (next && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
-								var p = Notification.requestPermission();
-								if (p && p.then) p.then(function () { refreshPerm(); });
-							}
-							patch({ systemNotify: next });
-						},
-					}),
-					cfg.systemNotify ? h(SwitchRow, {
-						label: tr("settings.foreground"), desc: tr("settings.foregroundDesc"),
-						on: !!cfg.systemNotifyAlways,
-						onToggle: function () { patch({ systemNotifyAlways: !cfg.systemNotifyAlways }); },
-					}) : null,
-					h(PermRow, { perm: perm, onTest: function () { sendTestNotify(cfg.systemNotify !== false); } }),
 					h(SwitchRow, {
 						label: tr("settings.mainWindowOnly"), desc: tr("settings.mainWindowOnlyDesc"),
 						on: cfg.leaderOnlyCards === true,
 						onToggle: function () { patch({ leaderOnlyCards: !(cfg.leaderOnlyCards === true) }); },
 					}),
+					h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.soundEffect"))),
+						h("select", {
+							className: "pls-sel", "aria-label": tr("settings.soundEffect"), value: cfg.soundEffect || "chime",
+							onChange: function (e) { patch({ soundEffect: e.target.value }); },
+						},
+							h("option", { value: "chime" }, tr("settings.soundChime")),
+							h("option", { value: "ding" }, tr("settings.soundDing")))),
+					h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.cardDuration"))),
+						h("select", {
+							className: "pls-sel", "aria-label": tr("settings.cardDuration"),
+							value: String(Number.isFinite(cfg.notifyStayMs) ? cfg.notifyStayMs : 8000),
+							onChange: function (e) { patch({ notifyStayMs: Number(e.target.value) }); },
+						},
+							h("option", { value: "5000" }, tr("settings.duration5s")),
+							h("option", { value: "8000" }, tr("settings.duration8s")),
+							h("option", { value: "15000" }, tr("settings.duration15s")),
+							h("option", { value: "30000" }, tr("settings.duration30s")),
+							h("option", { value: "0" }, tr("settings.durationPersistent"))))),
+				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionData")),
+					h(SwitchRow, {
+						label: tr("settings.hideAutomated"), desc: tr("settings.hideAutomatedDesc"),
+						on: cfg.hideAutomatedSessions !== false,
+						onToggle: function () { patch({ hideAutomatedSessions: !(cfg.hideAutomatedSessions !== false) }); },
+					}),
+					h("div", { className: "pls-row" },
+						h("div", { className: "pls-label" }, h("div", null, tr("settings.ledgerPreset")), h("div", { className: "pls-desc" }, tr("settings.ledgerRetentionDesc"))),
+						h("select", {
+							className: "pls-sel", "aria-label": tr("settings.ledgerPreset"),
+							value: String(cfg.ledgerMaxRecords || 5000) + ":" + String(cfg.ledgerMaxBytes || 8388608),
+							onChange: function (e) { var p = String(e.target.value).split(":"); patch({ ledgerMaxRecords: Number(p[0]), ledgerMaxBytes: Number(p[1]) }); },
+						},
+							h("option", { value: "1000:2097152" }, tr("settings.ledgerSmall")),
+							h("option", { value: "5000:8388608" }, tr("settings.ledgerMedium")),
+							h("option", { value: "20000:33554432" }, tr("settings.ledgerLarge")))),
+				),
+				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionRemote")),
 					h(SwitchRow, {
 						label: tr("settings.allowRemote"), desc: tr("settings.allowRemoteDesc"),
 						on: cfg.allowRemoteAccess === true,
@@ -1611,20 +1640,7 @@ window.__ModuleLoader__.load({
 							className: "pls-input", type: "text", defaultValue: cfg.allowedRemoteHosts || "", placeholder: tr("settings.allowedRemoteHostsPh"),
 							"aria-label": tr("settings.allowedRemoteHosts"),
 							onBlur: function (e) { patch({ allowedRemoteHosts: e.target.value.trim() }); },
-						})) : null,
-					h("div", { className: "pls-row" },
-						h("div", { className: "pls-label" }, h("div", null, tr("settings.cardDuration"))),
-						h("select", {
-							className: "pls-sel",
-							"aria-label": tr("settings.cardDuration"),
-							value: String(Number.isFinite(cfg.notifyStayMs) ? cfg.notifyStayMs : 8000),
-							onChange: function (e) { patch({ notifyStayMs: Number(e.target.value) }); },
-						},
-							h("option", { value: "5000" }, tr("settings.duration5s")),
-							h("option", { value: "8000" }, tr("settings.duration8s")),
-							h("option", { value: "15000" }, tr("settings.duration15s")),
-							h("option", { value: "30000" }, tr("settings.duration30s")),
-							h("option", { value: "0" }, tr("settings.durationPersistent"))))),
+						})) : null),
 				h("div", { className: "pls-card" },
 					h("div", { className: "pls-h" }, tr("settings.sectionChannels")),
 					h(SwitchRow, {
@@ -1675,7 +1691,7 @@ window.__ModuleLoader__.load({
 						h("select", {
 							className: "pls-sel", "aria-label": tr("settings.digestHour"), value: String(Number.isFinite(cfg.digestHour) ? cfg.digestHour : 8),
 							onChange: function (e) { patch({ digestHour: Number(e.target.value) }); },
-						}, [0, 6, 8, 9, 12, 18, 22].map(function (hr) { return h("option", { key: hr, value: String(hr) }, String(hr) + ":00"); }))),
+						}, [0, 6, 8, 9, 18, 22].map(function (hr) { return h("option", { key: hr, value: String(hr) }, String(hr) + ":00"); }))),
 					h(SwitchRow, {
 						label: tr("settings.publishEnabled"), desc: tr("settings.publishEnabledDesc"),
 						on: cfg.publishEnabled === true,
@@ -1688,34 +1704,80 @@ window.__ModuleLoader__.load({
 							"aria-label": tr("settings.publishAllowlist"),
 							onBlur: function (e) { patch({ publishAllowlist: e.target.value.trim() }); },
 						})),
-				),
+				)) : null;
+
+			return h("div", { className: "pls-root" },
+				h("div", { className: "pls-hero" },
+					h("div", { className: "pls-hero-title" }, tr("settings.intro1")),
+					h("div", { className: "pls-hero-sub" }, tr("settings.intro2"))),
 				h("div", { className: "pls-card" },
-					h("div", { className: "pls-h" }, tr("settings.sectionData")),
+					h("div", { className: "pls-h" }, tr("settings.sectionIntensity")),
+					h("div", { className: "pls-seg" }, presetList().map(function (p) {
+						return h("button", {
+							type: "button", key: p.id,
+							className: "pls-seg-btn" + (cfg.preset === p.id ? " on" : ""),
+							"aria-pressed": cfg.preset === p.id ? "true" : "false",
+							onClick: function () { patch({ preset: p.id }); },
+						}, p.label);
+					})),
+					h("div", { className: "pls-desc", style: { marginTop: "4px" } }, (presetList().filter(function (p) { return p.id === cfg.preset; })[0] || presetList()[1]).desc)),
+				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionWhat")),
 					h(SwitchRow, {
-						label: tr("settings.hideAutomated"), desc: tr("settings.hideAutomatedDesc"),
-						on: cfg.hideAutomatedSessions !== false,
-						onToggle: function () { patch({ hideAutomatedSessions: !(cfg.hideAutomatedSessions !== false) }); },
+						label: tr("settings.notifyDone"), desc: tr("settings.notifyDoneDesc"),
+						on: cfg.notifyOnComplete !== false,
+						onToggle: function () { patch({ notifyOnComplete: cfg.notifyOnComplete === false }); },
 					}),
-					h("div", { className: "pls-row" },
-						h("div", { className: "pls-label" }, h("div", null, tr("settings.ledgerPreset")), h("div", { className: "pls-desc" }, tr("settings.ledgerRetentionDesc"))),
-						h("select", {
-							className: "pls-sel",
-							"aria-label": tr("settings.ledgerPreset"),
-							value: String(cfg.ledgerMaxRecords || 5000) + ":" + String(cfg.ledgerMaxBytes || 8388608),
-							onChange: function (e) {
-								var p = String(e.target.value).split(":");
-								patch({ ledgerMaxRecords: Number(p[0]), ledgerMaxBytes: Number(p[1]) });
-							},
+					h(SwitchRow, {
+						label: tr("settings.notifyError"), desc: tr("settings.notifyErrorDesc"),
+						on: cfg.notifyOnError !== false,
+						onToggle: function () { patch({ notifyOnError: cfg.notifyOnError === false }); },
+					}),
+					h(SwitchRow, {
+						label: tr("settings.notifyConfirm"), desc: tr("settings.notifyConfirmDesc"),
+						on: cfg.notifyOnConfirm !== false,
+						onToggle: function () { patch({ notifyOnConfirm: cfg.notifyOnConfirm === false }); },
+					}),
+					h(SwitchRow, {
+						label: tr("settings.notifyAsk"), desc: tr("settings.notifyAskDesc"),
+						on: cfg.notifyOnAsk !== false,
+						onToggle: function () { patch({ notifyOnAsk: cfg.notifyOnAsk === false }); },
+					})),
+				h("div", { className: "pls-card" },
+					h("div", { className: "pls-h" }, tr("settings.sectionHow")),
+					h(SwitchRow, {
+						label: tr("settings.sound"), desc: tr("settings.soundDesc"),
+						on: cfg.soundNotify !== false,
+						onToggle: function () { patch({ soundNotify: cfg.soundNotify === false }); },
+					}),
+					h(SwitchRow, {
+						label: tr("settings.systemNotify"), desc: tr("settings.systemNotifyDesc"),
+						on: !!cfg.systemNotify,
+						onToggle: function () {
+							var next = !cfg.systemNotify;
+							if (next && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+								var p = Notification.requestPermission();
+								if (p && p.then) p.then(function () { refreshPerm(); });
+							}
+							patch({ systemNotify: next });
 						},
-							h("option", { value: "1000:2097152" }, tr("settings.ledgerSmall")),
-							h("option", { value: "5000:8388608" }, tr("settings.ledgerMedium")),
-							h("option", { value: "20000:33554432" }, tr("settings.ledgerLarge")))),
-				),
+					}),
+					cfg.systemNotify ? h(SwitchRow, {
+						label: tr("settings.foreground"), desc: tr("settings.foregroundDesc"),
+						on: !!cfg.systemNotifyAlways,
+						onToggle: function () { patch({ systemNotifyAlways: !cfg.systemNotifyAlways }); },
+					}) : null,
+					cfg.systemNotify ? h(PermRow, { perm: perm, onTest: function () { sendTestNotify(cfg.systemNotify !== false); } }) : null),
 				(store.snap && store.snap.stats && store.snap.stats.corruption && store.snap.stats.corruption.length > 0) ? h("div", { className: "pls-warnbox" },
 					tr("ledger.corruption") + store.snap.stats.corruption.map(function (c) { return c.file + "（" + c.reason + "）"; }).join(tr("common.listSep")) + " " + tr("ledger.corruptionHint")) : null,
-				h(InboxPanel, null),
-				h(LedgerPanel, null));
+				h(LedgerPanel, null),
+				cfg.inboxEnabled === true ? h(InboxPanel, null) : null,
+				h("button", { type: "button", className: "pls-adv-toggle", "aria-expanded": advOpen ? "true" : "false", onClick: function () { setAdvOpen(!advOpen); } },
+					h("span", null, advOpen ? tr("settings.advancedHide") : tr("settings.advancedToggle")),
+					h("span", { "aria-hidden": "true" }, advOpen ? "▴" : "▾")),
+				advanced);
 		}
+
 		// 通知收件箱：结构化持久通知（来源/级别/正文/动作/已读确认/投递状态），挂在设置区里
 		function InboxPanel() {
 			var store = useStore(notifyStore);

@@ -18,9 +18,9 @@
 ```sh
 node scripts/check-host-symbols.mjs          # 0) 先扫宿主：7 个服务/事件/插槽符号还在不在（缺失即退出 1）
 node scripts/smoke.mjs                       # 模块装配 + 插槽符号是否还对得上
-node --test scripts/unit.test.mjs            # 纯函数与降级路径
+node --test test/unit.test.mjs            # 纯函数与降级路径
 node scripts/gen-locale.mjs --check          # 词条是否与 client.js 同步
-DSH_WEB_BASE=http://127.0.0.1:<port> bash scripts/security-regression.sh   # 路由信任门
+DSH_WEB_BASE=http://127.0.0.1:<port> bash test/security-regression.sh   # 路由信任门
 ```
 
 第一条是升级当天最该跑的一条：宿主改掉任何一个服务名、事件名或插槽名，插件表现都是「还在，但胶囊静默消失」，日志不报错。它直接读本机 `app.asar`（macOS 默认路径，其它平台用 `--asar <路径>` 或 `--dir <源码目录>`），0.2 秒出结果。

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # dsh-task-capsule 安全回归：4 条断言
-# 用法：DSH_WEB_BASE=http://127.0.0.1:49539 bash scripts/security-regression.sh
+# 用法：DSH_WEB_BASE=http://127.0.0.1:49539 bash test/security-regression.sh
 set -u
 B="${DSH_WEB_BASE:-http://127.0.0.1:49539}"
 fail=0

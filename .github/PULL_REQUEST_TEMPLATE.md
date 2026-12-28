@@ -9,7 +9,7 @@
 ## 影响面
 
 - [ ] 动了账本写入格式（`ledger.jsonl`）→ 需要同步 `docs/FIELDS.md` 与兼容承诺
-- [ ] 动了只读路由 → 需要跑 `scripts/security-regression.sh`
+- [ ] 动了只读路由 → 需要跑 `test/security-regression.sh`
 - [ ] 动了 `locale/*.json` → 需要跑 `node scripts/gen-locale.mjs` 并提交生成的 `client.js`
 - [ ] 动了界面 → 需要更新 `docs/screenshots/` 对应截图
 - [ ] 都没有（纯内部重构）
@@ -18,7 +18,7 @@
 
 ```sh
 node scripts/smoke.mjs
-node --test scripts/unit.test.mjs
+node --test test/unit.test.mjs
 node scripts/gen-locale.mjs --check
 ```
 

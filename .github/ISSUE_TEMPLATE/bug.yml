@@ -10,11 +10,11 @@ body:
 
         ```sh
         node scripts/smoke.mjs
-        node --test scripts/unit.test.mjs
+        node --test test/unit.test.mjs
         node scripts/gen-locale.mjs --check
         ```
 
-        有红的把输出贴到下面。只读路由相关的再加 `DSH_WEB_BASE=http://127.0.0.1:<port> bash scripts/security-regression.sh`。
+        有红的把输出贴到下面。只读路由相关的再加 `DSH_WEB_BASE=http://127.0.0.1:<port> bash test/security-regression.sh`。
 
   - type: input
     id: dsh-version
