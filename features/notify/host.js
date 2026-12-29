@@ -1,11 +1,10 @@
 // dsh-task-capsule · 功能【任务通知】· 宿主半部
-// 职责：通知/账本/远程访问配置持久化 + 下发快照（页内卡片/提示音/系统通知在浏览器半部）。
-// 配置读写集中在 src/config.js，runstate / ledger 路由也复用它做信任门与保留策略。
+// 职责：提醒配置持久化 + 下发快照 + 已读（页内卡片/提示音/系统通知在浏览器半部）。
+// 配置读写集中在 src/config.js；runstate / ledger 路由也复用它做信任门。
 import { readConfig, updateConfig } from '../../src/config.js'
 import { sendJson, readBody, assertTrustedRequest } from '../../src/host-core.js'
-import { sendWebhookMessage } from '../webhook/host.js'
 
-export function setupNotify(ctx, tracker, inbox = null) {
+export function setupNotify(ctx, tracker) {
   const disposers = []
   const dispose = () => {
     while (disposers.length > 0) {
@@ -22,8 +21,7 @@ export function setupNotify(ctx, tracker, inbox = null) {
       path: '/dsh-task-capsule/notify',
       async handler(req, res) {
         try {
-          const cfgNow = readConfig(ctx)
-          assertTrustedRequest(req, cfgNow.allowRemoteAccess === true, cfgNow.allowedRemoteHosts || '')
+          assertTrustedRequest(req) // 先过信任门，再读任何内容
           if (req.method && String(req.method).toUpperCase() !== 'POST') return sendJson(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'POST only' } })
           const url = new URL(req.url || '/', 'http://dsh.internal')
           const method = url.pathname.replace(/^\/dsh-task-capsule\/notify\/?/, '').split('/')[0] || ''
@@ -31,31 +29,18 @@ export function setupNotify(ctx, tracker, inbox = null) {
 
           if (method === 'status') {
             const cfg = readConfig(ctx)
-            const pubCfg = Object.assign({}, cfg)
-            if (pubCfg.webhookUrl) { pubCfg.webhookUrl = ''; pubCfg.hasWebhookUrl = true }
-            let inboxData = null
-            if (inbox) {
-              const list = inbox.list({ limit: 10 })
-              inboxData = {
-                unread: list.unread,
-                updatedAt: inbox.updatedAt(),
-                recent: list.records.map((r) => ({
-                  id: r.id, source: r.source, level: r.level, title: r.title,
-                  body: String(r.body || '').slice(0, 300), sessionId: r.sessionId || null,
-                  createdAt: r.createdAt, readAt: r.readAt || null,
-                })),
-              }
-            }
             return sendJson(res, 200, {
               ok: true,
-              data: Object.assign({}, tracker.snapshot(Date.now()), { config: pubCfg, inbox: inboxData }),
+              data: Object.assign({}, tracker.snapshot(Date.now()), { config: cfg }),
             })
           }
 
           if (method === 'read') {
+            const sessionId = payload && typeof payload.sessionId === 'string' ? payload.sessionId.trim() : ''
             // 忽略客户端时间，防止 future timestamp 永久压制未读
-            const lastReadAt = tracker.markRead(Date.now())
-            return sendJson(res, 200, { ok: true, data: { lastReadAt, stats: tracker.ledgerInfo().stats } })
+            const at = Date.now()
+            const read = sessionId ? tracker.markSessionRead(sessionId, at) : { lastReadAt: tracker.markRead(at), readSessions: {} }
+            return sendJson(res, 200, { ok: true, data: { lastReadAt: read.lastReadAt, stats: tracker.ledgerInfo().stats } })
           }
 
           if (method === 'config') {
@@ -68,12 +53,6 @@ export function setupNotify(ctx, tracker, inbox = null) {
               err.statusCode = 500
               throw err
             }
-          }
-
-          if (method === 'webhook-test') {
-            const cfg = readConfig(ctx)
-            const result = await sendWebhookMessage(cfg, '✅ dsh-task-capsule 测试消息', '这是一条来自任务胶囊的 webhook 测试消息。', { force: true })
-            return sendJson(res, 200, { ok: true, data: result })
           }
 
           return sendJson(res, 404, { ok: false, error: { code: 'method-not-found', message: 'unknown method: ' + method } })

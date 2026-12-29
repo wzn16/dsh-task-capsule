@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dsh-task-capsule 安全回归：4 条断言
+# dsh-task-capsule 安全回归：5 条断言
 # 用法：DSH_WEB_BASE=http://127.0.0.1:49539 bash test/security-regression.sh
 set -u
 B="${DSH_WEB_BASE:-http://127.0.0.1:49539}"
@@ -17,5 +17,8 @@ c3=$(code "$B/dsh-task-capsule/runstate/status")
 
 n4=$(curl -s -X POST "$B/dsh-task-capsule/notify/status" -d '{}' | grep -c lastText || true)
 [ "$n4" = "0" ] && echo "PASS 响应不含 lastText" || { echo "FAIL 响应仍含 lastText ×$n4"; fail=1; }
+
+n5=$(curl -s -X POST "$B/dsh-task-capsule/notify/status" -d '{}' | grep -cE '"webhookUrl"|"inboxEnabled"|"allowRemoteAccess"|"allowedRemoteHosts"' || true)
+[ "$n5" = "0" ] && echo "PASS 配置响应不再暴露已移除的扩展字段" || { echo "FAIL 配置响应仍含旧扩展字段 ×$n5"; fail=1; }
 
 exit $fail

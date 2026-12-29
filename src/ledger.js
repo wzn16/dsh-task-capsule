@@ -158,11 +158,18 @@ export function parseLedgerLines(text) {
   return { records: out, errors }
 }
 
-/** 未读：结束时间晚于已读位。 */
-export function countUnread(records, lastReadAt) {
+/** 未读：结束时间晚于已读位，且未被逐会话已读覆盖。 */
+export function countUnread(records, lastReadAt, readSessions) {
   const since = Number(lastReadAt) || 0
+  const reads = readSessions && typeof readSessions === 'object' ? readSessions : {}
   let n = 0
-  for (const r of records) if ((r.endTime || 0) > since) n++
+  for (const r of records) {
+    const end = Number(r.endTime) || 0
+    if (end <= since) continue
+    const readAt = Number(reads[r.sessionId]) || 0
+    if (end <= readAt) continue
+    n++
+  }
   return n
 }
 
@@ -185,7 +192,7 @@ function atomicWrite(file, text) {
 
 export function createLedger({ log = console, getRetention } = {}) {
   const files = ledgerPaths()
-  const meta = { lastReadAt: 0, completedCount: 0, parseErrors: 0, writeErrors: 0, recovered: 0, unsupported: 0 }
+  const meta = { lastReadAt: 0, readSessions: {}, completedCount: 0, parseErrors: 0, writeErrors: 0, recovered: 0, unsupported: 0 }
   let records = []
   let currentCount = 0
   let seq = 0
@@ -224,6 +231,7 @@ export function createLedger({ log = console, getRetention } = {}) {
     const savedMeta = readJsonFile(files.meta, null)
     if (savedMeta) {
       meta.lastReadAt = Number(savedMeta.lastReadAt) || 0
+      meta.readSessions = savedMeta.readSessions && typeof savedMeta.readSessions === 'object' ? savedMeta.readSessions : {}
       meta.completedCount = Number(savedMeta.completedCount) || 0
       meta.parseErrors = Number(savedMeta.parseErrors) || 0
       meta.recovered = Number(savedMeta.recovered) || 0
@@ -304,6 +312,7 @@ export function createLedger({ log = console, getRetention } = {}) {
         provider: '',
         endReason: 'interrupted',
         errorMessage: '',
+        isSubagent: item.isSubagent === true,
         startTime: Number(item.startTime) || 0,
         endTime: Number(item.lastActivityAt) || Date.now(),
         recovered: true,
@@ -388,6 +397,7 @@ export function createLedger({ log = console, getRetention } = {}) {
         steps: item.steps,
         turns: item.turns,
         toolCalls: item.toolCalls,
+        isSubagent: item.isSubagent === true,
       })),
     }
     try {
@@ -401,16 +411,53 @@ export function createLedger({ log = console, getRetention } = {}) {
 
   function markRead(at = Date.now()) {
     meta.lastReadAt = Number(at) || Date.now()
+    meta.readSessions = {}
     saveMeta()
     return meta.lastReadAt
   }
 
-  function unread() { return countUnread(records, meta.lastReadAt) }
+  /** 只把某个会话标记已读：展开“全部已读”之外，点开单个任务不应清掉其它未读。 */
+  function markSessionRead(sessionId, at = Date.now()) {
+    const sid = String(sessionId || '').trim()
+    const when = Number(at) || Date.now()
+    if (!sid) return { lastReadAt: meta.lastReadAt, readSessions: Object.assign({}, meta.readSessions) }
+    const prev = Number(meta.readSessions[sid]) || 0
+    meta.readSessions[sid] = Math.max(prev, when)
+    const keys = Object.keys(meta.readSessions)
+    if (keys.length > 500) {
+      // 只保留最近写入的 300 个会话，避免 meta.json 无限膨胀
+      keys.sort((a, b) => (Number(meta.readSessions[b]) || 0) - (Number(meta.readSessions[a]) || 0))
+      for (const k of keys.slice(300)) delete meta.readSessions[k]
+    }
+    saveMeta()
+    return { lastReadAt: meta.lastReadAt, readSessions: Object.assign({}, meta.readSessions) }
+  }
+
+  function unreadState(recordsList) {
+    const list = Array.isArray(recordsList) ? recordsList : records
+    const since = Number(meta.lastReadAt) || 0
+    const out = new Set()
+    let n = 0
+    for (const r of list) {
+      const end = Number(r.endTime) || 0
+      if (end <= since) continue
+      if (end <= (Number(meta.readSessions[r.sessionId]) || 0)) continue
+      n++
+      out.add(String(r.sessionId || ''))
+    }
+    return { unread: n, unreadSessionIds: [...out] }
+  }
+
+  function unread() { return countUnread(records, meta.lastReadAt, meta.readSessions) }
+
+  function unreadSessionIds() { return new Set(unreadState().unreadSessionIds) }
 
   function stats() {
+    const u = unreadState()
     return {
-      unread: unread(),
+      unread: u.unread,
       lastReadAt: meta.lastReadAt,
+      unreadSessionIds: u.unreadSessionIds,
       completedCount: meta.completedCount,
       parseErrors: meta.parseErrors,
       writeErrors: meta.writeErrors,
@@ -425,5 +472,5 @@ export function createLedger({ log = console, getRetention } = {}) {
     }
   }
 
-  return { load, recoverOpen, append, saveOpen, markRead, unread, stats, records: () => records.slice(), paths: files }
+  return { load, recoverOpen, append, saveOpen, markRead, markSessionRead, unread, unreadSessionIds, unreadState, stats, records: () => records.slice(), paths: files }
 }

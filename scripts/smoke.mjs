@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const need = {
-  './src/host-core.js': ['CAPSULE_NS', 'PRESETS', 'PRESET_IDS', 'SOUND_EFFECTS', 'denied', 'assertTrustedRequest', 'sendJson', 'readBody'],
+  './src/host-core.js': ['CAPSULE_NS', 'denied', 'assertTrustedRequest', 'sendJson', 'readBody'],
   './src/ledger.js': ['SCHEMA_VERSION', 'createLedger', 'ledgerPaths', 'parseLedgerLines', 'countUnread', 'makeRecordId', 'summarizeRecords'],
-  './src/task-track.js': ['createTracker'],
+  './src/task-track.js': ['createTracker', 'isSubagentSession'],
+  './src/config.js': ['defaultConfig', 'normalizeConfig', 'readConfig', 'updateConfig'],
   './features/runstate/host.js': ['setupRunstate'],
   './features/notify/host.js': ['setupNotify'],
   './features/ledger/host.js': ['setupLedger'],
@@ -61,6 +62,14 @@ for (const key of ['uiSession:sessionStatus', 'uiSession.sessionStatus']) {
   if (!clientText.includes(key)) { console.error('FAIL client.js 缺少 sessionStatus 兼容键:', key); bad++ }
   else console.log('PASS sessionStatus 兼容键', key)
 }
+
+// 2.0 精简守卫：主插件不再包含通知收件箱 / webhook / 远程访问设置
+const removedMarkers = ['dsh-task-capsule/inbox', 'webhook-test', 'allowRemoteAccess', 'allowedRemoteHosts']
+for (const marker of removedMarkers) {
+  if (clientText.includes(marker)) { console.error('FAIL client.js 仍包含已移除功能标记:', marker); bad++ }
+}
+if (!clientText.includes('notifySubagents')) { console.error('FAIL client.js 缺少子代理提醒开关'); bad++ }
+if (!clientText.includes('settings.notifySubagents')) { console.error('FAIL client.js 缺少子代理提醒文案'); bad++ }
 
 if (bad) { console.error('\n冒烟失败：' + bad + ' 项'); process.exit(1) }
 console.log('\n冒烟通过')

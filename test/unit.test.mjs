@@ -1,6 +1,6 @@
 // dsh-task-capsule · 纯函数与降级路径测试（node --test）
 // 运行：node --test test/unit.test.mjs
-// 覆盖：账本解析/未读/汇总/清洗、schema 越界只读降级、信任门、预设表。
+// 覆盖：账本解析/未读/逐会话已读/汇总/清洗、schema 越界只读降级、信任门、配置迁移、子代理识别与过滤。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -169,15 +169,6 @@ test('信任门：回环/同源放行，越界一律 403', () => {
   }
 })
 
-test('预设：三档字段齐全，安静不发声，看护常驻', () => {
-  const ids = Object.keys(core.PRESETS)
-  assert.deepEqual(ids.sort(), ['quiet', 'standard', 'watch'])
-  for (const id of ids) assert.equal(Object.keys(core.PRESETS[id]).length, 8, id)
-  assert.equal(core.PRESETS.quiet.soundNotify, false)
-  assert.equal(core.PRESETS.quiet.notifyOnAsk, true) // 阻塞类提醒，安静档也响
-  assert.equal(core.PRESETS.watch.notifyStayMs, 0)
-})
-
 test('平台符号：三处槽位与服务名就位', () => {
   assert.equal(platform.SERVICES.webServer, 'webServer')
   assert.equal(platform.CLIENT_SLOTS.capsule, 'conversation.session.header.utilities')
@@ -273,52 +264,6 @@ test('账本：达到条数上限整代轮转，保留两代', () => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('信任门：默认拒绝远程；显式 allowRemote 时只放行同源', () => {
-  const remote = { headers: { host: '192.168.1.9:64874', origin: 'http://192.168.1.9:64874', 'sec-fetch-site': 'same-origin' } }
-  assert.throws(() => core.assertTrustedRequest(remote), /非本机 Host/)
-  assert.throws(() => core.assertTrustedRequest(remote, true), /远程 Host 不在白名单/)
-  assert.doesNotThrow(() => core.assertTrustedRequest(remote, true, '192.168.1.9'))
-  const cross = { headers: { host: '192.168.1.9:64874', origin: 'http://evil.example', 'sec-fetch-site': 'same-site' } }
-  assert.throws(() => core.assertTrustedRequest(cross, true, '192.168.1.9'), /跨源请求/)
-})
-
-test('配置：webhook 默认关闭，URL 只接受 http(s)，类型白名单', async () => {
-  const dir = isolate()
-  const cfg = await import('../src/config.js')
-  const c0 = cfg.readConfig({})
-  assert.equal(c0.webhookEnabled, false)
-  assert.equal(c0.showReplyPreview, false)
-  const c1 = cfg.updateConfig({}, { webhookEnabled: true, webhookUrl: 'javascript:alert(1)', webhookType: 'evil', ledgerMaxRecords: 1 })
-  assert.equal(c1.webhookUrl, '')
-  assert.equal(c1.webhookType, 'auto')
-  assert.equal(c1.ledgerMaxRecords, 100)
-  const c2 = cfg.updateConfig({}, { webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', webhookType: 'dingtalk', showReplyPreview: true })
-  assert.ok(c2.webhookUrl.includes('dingtalk'))
-  assert.equal(c2.webhookType, 'dingtalk')
-  assert.equal(c2.showReplyPreview, true)
-  fs.rmSync(dir, { recursive: true, force: true })
-})
-
-test('webhook：按类型生成钉钉/飞书/ntfy/通用载荷', async () => {
-  const wh = await import('../features/webhook/host.js')
-  const calls = []
-  const oldFetch = globalThis.fetch
-  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, text: async () => 'ok' } }
-  try {
-    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', webhookType: 'auto' }, 'T', 'B')
-    assert.equal(JSON.parse(calls[0].init.body).msgtype, 'text')
-    assert.ok(JSON.parse(calls[0].init.body).text.content.includes('T\nB'))
-    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/x', webhookType: 'auto' }, 'T', 'B')
-    assert.equal(JSON.parse(calls[1].init.body).msg_type, 'text')
-    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://ntfy.sh/mytopic', webhookType: 'auto' }, 'T', 'B')
-    assert.equal(calls[2].init.body, 'T\nB')
-    await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://example.test/hook', webhookType: 'auto' }, 'T', 'B')
-    assert.equal(JSON.parse(calls[3].init.body).title, 'T')
-    const skipped = await wh.sendWebhookMessage({ webhookEnabled: false, webhookUrl: 'https://example.test/hook' }, 'T', 'B')
-    assert.equal(skipped.skipped, true)
-  } finally { globalThis.fetch = oldFetch }
-})
-
 test('账本：整卷损坏进入只读降级并给出 corruption 记录', () => {
   const dir = isolate()
   const paths = ledgerMod.ledgerPaths()
@@ -337,161 +282,128 @@ test('账本：整卷损坏进入只读降级并给出 corruption 记录', () =>
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('通知校验：来源/标题必填，动作与 URL 白名单，文本截断', async () => {
-  const inboxMod = await import('../src/inbox.js')
-  assert.equal(inboxMod.normalizeNotification({}).ok, false)
-  assert.equal(inboxMod.normalizeNotification({ source: 'bad source', title: 'x' }).ok, false)
-  const bad = inboxMod.normalizeNotification({ source: 'dsh-demo', title: 'x', actions: [{ type: 'open-url', value: 'javascript:alert(1)' }, { type: 'open-session', value: '' }] })
-  assert.equal(bad.ok, true)
-  assert.equal(bad.value.actions.length, 0)
-  const ok = inboxMod.normalizeNotification({
-    source: 'dsh-demo', title: 'T'.repeat(300), body: 'B'.repeat(2000), level: 'warning',
-    actions: [{ type: 'open-url', value: 'https://example.test/x', label: 'Open' }, { type: 'open-session', value: 'session-1' }],
-  })
-  assert.equal(ok.ok, true)
-  assert.equal(ok.value.title.length, 160)
-  assert.equal(ok.value.body.length, 1000)
-  assert.equal(ok.value.level, 'warning')
-  assert.equal(ok.value.actions.length, 2)
+test('信任门：只放行本机回环与同源，远程 Host 始终拒绝', () => {
+  const remote = { headers: { host: '192.168.1.9:64874', origin: 'http://192.168.1.9:64874', 'sec-fetch-site': 'same-origin' } }
+  assert.throws(() => core.assertTrustedRequest(remote), /非本机 Host/)
+  // 旧版的 allowRemote/allowedHosts 参数已移除，即使传入额外参数也不得放行
+  assert.throws(() => core.assertTrustedRequest(remote, true, '192.168.1.9'), /非本机 Host/)
+  const cross = { headers: { host: '127.0.0.1:49539', origin: 'http://evil.example', 'sec-fetch-site': 'same-site' } }
+  assert.throws(() => core.assertTrustedRequest(cross), /跨源请求/)
 })
 
-test('通知收件箱：持久化、同 dedupeKey 替换置顶、已读/确认与自动确认', async () => {
+test('配置：默认六开关，子代理提醒默认关闭，旧字段不外露', async () => {
   const dir = isolate()
-  const inboxMod = await import('../src/inbox.js')
-  const inbox = inboxMod.createInbox({ log: { warn() {}, error() {} } })
-  inbox.load()
-  const a = inbox.publish({ source: 'task-capsule/digest', dedupeKey: 'digest:2026-12-24', kind: 'digest', title: 'D1', body: '昨日' })
-  assert.equal(a.ok, true)
-  const b = inbox.publish({ source: 'dsh-mnemon', dedupeKey: 'sync:1', kind: 'plugin', level: 'warning', title: '同步完成', body: '内容' })
-  assert.equal(b.ok, true)
-  assert.equal(inbox.unreadCount(), 2)
-  const a2 = inbox.publish({ source: 'task-capsule/digest', dedupeKey: 'digest:2026-12-24', kind: 'digest', title: 'D2', body: '更新' })
-  assert.equal(a2.replaced, true)
-  assert.equal(inbox.records()[0].title, 'D2')
-  assert.equal(inbox.records().length, 2)
-  inbox.markRead({ ids: [b.record.id] })
-  assert.equal(inbox.unreadCount(), 1)
-  const ackd = inbox.ack(b.record.id)
-  assert.ok(ackd.ackedAt)
-  assert.equal(inbox.ackByDedupe('dsh-mnemon', 'sync:1').id, b.record.id)
-
-  const reloaded = inboxMod.createInbox({ log: { warn() {}, error() {} } })
-  reloaded.load()
-  assert.equal(reloaded.records().length, 2)
-  assert.ok(reloaded.get(b.record.id).ackedAt)
-  assert.equal(reloaded.unreadCount(), 1)
-
-  // 已确认的同一 dedupeKey 再次投递：刷新文本但不重新变未读
-  reloaded.publish({ source: 'dsh-mnemon', dedupeKey: 'sync:1', title: '同步完成 v2', body: '更新' })
-  assert.equal(reloaded.get(b.record.id).readAt !== null, true)
-  assert.equal(reloaded.records().find((r) => r.id === b.record.id).title, '同步完成 v2')
-
-  const dis = inboxMod.createInbox({ log: { warn() {}, error() {} }, getConfig: () => ({ inboxEnabled: false }) })
-  const skipped = dis.publish({ source: 'dsh-demo', title: 'x' })
-  assert.equal(skipped.skipped, true)
+  const cfg = await import('../src/config.js')
+  const c = cfg.readConfig({})
+  assert.deepEqual(Object.keys(c).sort(), ['notifyOnComplete', 'notifyOnError', 'notifyOnWait', 'notifySubagents', 'soundNotify', 'systemNotify'])
+  assert.equal(c.notifyOnComplete, true)
+  assert.equal(c.notifyOnError, true)
+  assert.equal(c.notifyOnWait, true)
+  assert.equal(c.notifySubagents, false)
+  assert.equal(c.soundNotify, true)
+  assert.equal(c.systemNotify, false)
+  for (const old of ['webhookEnabled', 'inboxEnabled', 'allowRemoteAccess', 'preset', 'leaderOnlyCards', 'showReplyPreview', 'ledgerMaxRecords']) {
+    assert.equal(old in c, false, old)
+  }
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('通知收件箱：投递状态记录与查询筛选', async () => {
+test('配置：旧 notifyOnConfirm/ask 合并为 notifyOnWait，未知旧字段原样保留', async () => {
   const dir = isolate()
-  const inboxMod = await import('../src/inbox.js')
-  const inbox = inboxMod.createInbox({ log: { warn() {}, error() {} } })
-  inbox.load()
-  const r = inbox.publish({ source: 'task-capsule/run', dedupeKey: 'run:s:1', kind: 'task', level: 'error', title: '失败', body: 'err' })
-  inbox.updateDelivery(r.record.id, 'webhook', { status: 'failed', httpStatus: 500, error: 'boom' })
-  inbox.updateDelivery(r.record.id, 'webhook', { status: 'sent', httpStatus: 200 })
-  assert.equal(inbox.get(r.record.id).delivery.webhook.status, 'sent')
-  const all = inbox.list({ limit: 10 })
-  assert.equal(all.total, 1)
-  assert.equal(all.unread, 1)
-  assert.equal(all.sources[0], 'task-capsule/run')
-  inbox.markRead({})
-  assert.equal(inbox.list({ unreadOnly: true }).total, 0)
+  const cfg = await import('../src/config.js')
+  const file = cfg.configFile()
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify({ notify: {
+    notifyOnConfirm: true, notifyOnAsk: false, notifyOnComplete: false,
+    webhookUrl: 'https://secret.example/token', inboxEnabled: true, allowRemoteAccess: true, preset: 'watch', customLegacy: 1,
+  } }))
+  const c = cfg.readConfig({})
+  assert.equal(c.notifyOnWait, false)
+  assert.equal(c.notifyOnComplete, false)
+  assert.equal(c.notifySubagents, false)
+  for (const old of ['webhookUrl', 'inboxEnabled', 'allowRemoteAccess', 'preset', 'customLegacy']) assert.equal(old in c, false)
+
+  const c2 = cfg.updateConfig({}, { notifyOnWait: true, notifySubagents: true, soundNotify: false, evil: 'ignored', webhookUrl: 'https://x' })
+  assert.equal(c2.notifyOnWait, true)
+  assert.equal(c2.notifySubagents, true)
+  assert.equal(c2.soundNotify, false)
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8')).notify
+  assert.equal(raw.webhookUrl, 'https://secret.example/token')
+  assert.equal(raw.inboxEnabled, true)
+  assert.equal(raw.allowRemoteAccess, true)
+  assert.equal(raw.preset, 'watch')
+  assert.equal(raw.customLegacy, 1)
+  assert.equal(raw.notifyOnWait, true)
+  assert.equal(raw.notifyOnConfirm, true)
+  assert.equal(raw.notifyOnAsk, true)
+  assert.equal(raw.notifySubagents, true)
+  assert.equal(raw.evil, undefined)
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('每日摘要通知：从汇总生成结构化非会话通知', async () => {
+test('账本：逐会话已读互不影响，全部已读归零并持久化', () => {
   const dir = isolate()
-  const ledgerMod = await import('../src/ledger.js')
-  const host = await import('../features/inbox/host.js')
-  const summary = ledgerMod.summarizeRecords([
-    { sessionId: 'a', duration: 1000, endReason: 'completed', approvalWaitMs: 200 },
-    { sessionId: 'b', duration: 500, endReason: 'error', errorMessage: '403 insufficient_quota' },
-  ])
-  const input = host.digestNotificationInput(summary, '2026-12-24')
-  assert.equal(input.source, 'task-capsule/digest')
-  assert.equal(input.dedupeKey, 'digest:2026-12-24')
-  assert.equal(input.kind, 'digest')
-  assert.ok(input.title.includes('2026-12-24'))
-  assert.ok(input.body.includes('2 次运行'))
-  assert.ok(input.body.includes('配额/限流 1'))
-  assert.equal(input.actions[0].type, 'open-ledger')
-  const norm = (await import('../src/inbox.js')).normalizeNotification(input)
-  assert.equal(norm.ok, true)
+  const l1 = ledgerMod.createLedger({ log: { warn() {}, error() {} } })
+  l1.load()
+  l1.append({ sessionId: 's1', title: 'A', endTime: 1000, duration: 1, endReason: 'completed' })
+  l1.append({ sessionId: 's2', title: 'B', endTime: 2000, duration: 1, endReason: 'completed' })
+  assert.equal(l1.unread(), 2)
+  const r = l1.markSessionRead('s1', 3000)
+  assert.equal(r.lastReadAt, 0)
+  assert.equal(l1.unread(), 1)
+  assert.deepEqual(l1.stats().unreadSessionIds, ['s2'])
+  const l2 = ledgerMod.createLedger({ log: { warn() {}, error() {} } })
+  l2.load()
+  assert.equal(l2.unread(), 1)
+  assert.deepEqual(l2.stats().unreadSessionIds, ['s2'])
+  l2.markRead(3000)
+  assert.equal(l2.unread(), 0)
+  assert.deepEqual(l2.stats().unreadSessionIds, [])
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('插件投递闸门：保留命名空间、白名单、每来源 20 条/分钟限流', async () => {
-  const host = await import('../features/inbox/host.js')
-  const rate = new Map()
-  const cfg = { inboxEnabled: true, publishEnabled: true, publishAllowlist: 'dsh-mnemon,dsh-taskboard' }
-  assert.equal(host.evaluatePublishGate(cfg, 'task-capsule/run', rate).code, 'reserved-source')
-  assert.equal(host.evaluatePublishGate(cfg, 'evil-plugin', rate).code, 'source-not-allowed')
-  assert.equal(host.evaluatePublishGate({ ...cfg, publishEnabled: false }, 'dsh-mnemon', rate).code, 'publish-disabled')
-  for (let i = 0; i < 20; i++) assert.equal(host.evaluatePublishGate(cfg, 'dsh-mnemon', rate, 1000000 + i).ok, true)
-  const limited = host.evaluatePublishGate(cfg, 'dsh-mnemon', rate, 1000030)
-  assert.equal(limited.status, 429)
-  assert.equal(limited.code, 'rate-limited')
-  assert.equal(host.evaluatePublishGate(cfg, 'dsh-taskboard', rate, 1000030).ok, true)
+test('子代理识别：只认 origin=subagent，普通 fork/side 不算', async () => {
+  const tt = await import('../src/task-track.js')
+  assert.equal(tt.isSubagentSession({ header: { origin: 'subagent' } }), true)
+  assert.equal(tt.isSubagentSession({ origin: 'subagent' }), true)
+  assert.equal(tt.isSubagentSession({ header: { origin: 'side' } }), false)
+  assert.equal(tt.isSubagentSession({ header: { parentSession: 'p1' } }), false)
+  assert.equal(tt.isSubagentSession({ header: {} }), false)
+  assert.equal(tt.isSubagentSession(null), false)
 })
 
-test('任务/等待通知对象：结构化字段与动作合法', async () => {
-  const host = await import('../features/inbox/host.js')
-  const inboxMod = await import('../src/inbox.js')
-  const t = host.taskNotificationInput({ sessionId: 's1', endTime: 123, title: '演示', duration: 65000, toolCalls: 3, endReason: 'completed', replyPreview: '完成', workspace: '/w' })
-  assert.equal(t.source, 'task-capsule/run')
-  assert.equal(t.dedupeKey, 'run:s1:123')
-  assert.equal(t.kind, 'task')
-  assert.equal(t.level, 'success')
-  assert.equal(t.actions[0].type, 'open-session')
-  assert.equal(inboxMod.normalizeNotification(t).ok, true)
-  const w = host.waitNotificationInput({ id: 'a1', sessionId: 's1', title: '演示', kind: 'confirm', toolName: 'bash', reason: 'rm?' })
-  assert.equal(w.dedupeKey, 'wait:confirm:s1:a1')
-  assert.equal(w.level, 'warning')
-  assert.equal(inboxMod.normalizeNotification(w).ok, true)
-})
-
-test('安全回归：发布闸门用归一化来源；markRead 非法 ids 拒绝', async () => {
-  const inboxMod = await import('../src/inbox.js')
-  const host = await import('../features/inbox/host.js')
-  const map = new Map()
-  const norm = inboxMod.normalizeNotification({ source: ' task-capsule/run ', title: 'x' })
-  assert.equal(norm.ok, true)
-  assert.equal(norm.value.source, 'task-capsule/run')
-  assert.equal(host.evaluatePublishGate({ inboxEnabled: true, publishEnabled: true, publishAllowlist: '' }, norm.value.source, map).code, 'reserved-source')
+test('子代理提醒：默认忽略，开启后才进入快照与账本', async () => {
   const dir = isolate()
-  const inbox = inboxMod.createInbox({ log: { warn() {}, error() {} } })
-  inbox.load()
-  inbox.publish({ source: 'dsh-demo', title: 't' })
-  const r = inbox.markRead({ ids: 'not-an-array' })
-  assert.equal(r.error, 'ids must be an array')
-  assert.equal(inbox.unreadCount(), 1)
-  fs.rmSync(dir, { recursive: true, force: true })
-})
-
-test('webhook：钉钉/飞书 HTTP 200 业务错误识别为失败', async () => {
-  const wh = await import('../features/webhook/host.js')
-  const oldFetch = globalThis.fetch
+  const tt = await import('../src/task-track.js')
+  const cfg = await import('../src/config.js')
+  const handlers = {}
+  const sq = { listSessions: async () => [], readTitle: async () => '', readSession: async () => null }
+  const sqCtx = { sessionQuery: sq, on(ev, fn) { handlers[ev] = fn; return () => {} } }
+  const fakeCtx = { get() { return undefined }, inject(deps, cb) { if (deps.includes('sessionQuery')) { const r = cb(sqCtx); return typeof r === 'function' ? r : () => {} } return () => {} } }
+  const tracker = tt.createTracker(fakeCtx)
+  const main = { id: 'main1', header: {} }
+  const sub = { id: 'sub1', header: { origin: 'subagent' } }
   try {
-    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"errcode":310000,"errmsg":"keywords not in content"}' })
-    const a = await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=x', webhookType: 'dingtalk' }, 'T', 'B')
-    assert.equal(a.ok, false)
-    assert.ok(String(a.error).includes('keywords'))
-    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"code":19001,"msg":"param invalid"}' })
-    const b = await wh.sendWebhookMessage({ webhookEnabled: true, webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/x', webhookType: 'feishu' }, 'T', 'B')
-    assert.equal(b.ok, false)
-    assert.ok(String(b.error).includes('invalid'))
-  } finally { globalThis.fetch = oldFetch }
+    handlers['session/event'](main, { type: 'step/start', time: 1000, data: { turn: 0 } })
+    handlers['session/event'](sub, { type: 'step/start', time: 1001, data: { turn: 0 } })
+    let snap = tracker.snapshot(Date.now())
+    assert.deepEqual(snap.active.map((x) => x.sessionId), ['main1'])
+    handlers['agent/status']({ agent: { id: 'sub1', session: sub, options: {} }, status: 'idle' })
+    assert.equal(tracker.snapshot(Date.now()).recent.length, 0)
+
+    cfg.updateConfig(fakeCtx, { notifySubagents: true })
+    handlers['session/event'](sub, { type: 'step/start', time: 1002, data: { turn: 0 } })
+    snap = tracker.snapshot(Date.now())
+    assert.ok(snap.active.some((x) => x.sessionId === 'sub1' && x.isSubagent === true))
+    handlers['agent/status']({ agent: { id: 'sub1', session: sub, options: {} }, status: 'idle' })
+    snap = tracker.snapshot(Date.now())
+    const rec = snap.recent.find((r) => r.sessionId === 'sub1')
+    assert.ok(rec)
+    assert.equal(rec.isSubagent, true)
+  } finally {
+    tracker.dispose()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('账本恢复：已完成但 open.json 残留时不再伪造 interrupted', async () => {

@@ -8,12 +8,19 @@
 //   const off = tracker.onFinish((rec) => {}) // 任务结束回调
 //   tracker.dispose()                        // 退订会话事件
 
-import { createLedger, summarizeRecords, classifyError, summarizeSessions } from './ledger.js'
+import { createLedger, summarizeRecords, classifyError, summarizeSessions, isAutomatedSession } from './ledger.js'
 import { EVENTS } from './platform.js'
 import { readConfig } from './config.js'
 
 /** 内存里最近完成记录保留条数（新→旧）；持久层另有 1000 条上限。 */
 const MAX_COMPLETED = 30
+
+/** DSH 子代理会话：只看 header.origin === 'subagent'，不能把普通 fork 当子代理。 */
+export function isSubagentSession(session) {
+  if (!session || typeof session !== 'object') return false
+  if (session.origin === 'subagent') return true
+  return !!(session.header && typeof session.header === 'object' && session.header.origin === 'subagent')
+}
 
 export function createTracker(ctx) {
   const activeSessions = new Map() // sessionId -> 追踪记录
@@ -22,10 +29,11 @@ export function createTracker(ctx) {
   const waitListeners = new Set()
   const waitResolvedListeners = new Set()
   const workspaceBySession = new Map()
+  const subagentBySession = new Map()
   const disposers = []
 
   // 账本：收尾记录落盘，重启后仍能看到历史与未读；顺带把崩溃前挂着的任务补成 interrupted
-  const ledger = createLedger({ log: console, getRetention: () => readConfig(ctx) })
+  const ledger = createLedger({ log: console })
   try {
     ledger.load()
     const recovered = ledger.recoverOpen()
@@ -83,7 +91,12 @@ export function createTracker(ctx) {
     return [...activeSessions.entries()].map(([sessionId, x]) => ({
       sessionId, title: x.title || truncate(x.firstPrompt, 60) || '', startTime: x.startTime,
       lastActivityAt: x.lastActivityAt, steps: x.steps, turns: x.turns, toolCalls: x.toolCalls,
+      isSubagent: x.isSubagent === true,
     }))
+  }
+
+  function notifySubagentsEnabled() {
+    try { return readConfig(ctx).notifySubagents === true } catch { return false }
   }
 
   function addActiveSession(sid, sessionQuery, extra = {}) {
@@ -94,6 +107,7 @@ export function createTracker(ctx) {
       try { refreshWorkspacesFn() } catch { /* ignore */ }
     }
     const record = {
+      isSubagent: extra.isSubagent === true || subagentBySession.get(sid) === true,
       startTime: Date.now(),
       title: '',
       turns: 0, // 会话全局轮次序号（旧口径，仅兼容保留）
@@ -136,6 +150,14 @@ export function createTracker(ctx) {
     if (!session) return
     activeSessions.delete(sid)
     const endTime = Date.now()
+    const isSubagent = session.isSubagent === true || subagentBySession.get(sid) === true
+    if (isSubagent && !notifySubagentsEnabled()) {
+      // 运行期间用户关掉了子代理提醒：静默收尾，不写账本、不再触发提醒，只撤回等待卡
+      for (const aid of session.approvals.keys()) emitWaitResolved({ sessionId: sid, kind: 'confirm', id: aid })
+      for (const qid of session.questions.keys()) emitWaitResolved({ sessionId: sid, kind: 'ask', id: qid })
+      try { ledger.saveOpen(openSnapshotItems(), endTime, true) } catch { /* ignore */ }
+      return
+    }
     const duration = endTime - session.startTime
     // 收尾时还挂着的等待也要计入：否则“等了一小时没人点，最后关掉”会被记成纯运行时间
     const pendingApprovalWaitMs = [...session.approvals.values()].reduce((sum, a) => sum + Math.max(0, endTime - (Number(a.askedAt) || endTime)), 0)
@@ -164,6 +186,7 @@ export function createTracker(ctx) {
       questionPendingWaitMs: pendingQuestionWaitMs,
       workspace: session.workspace || workspaceBySession.get(sid) || '',
       replyPreview: session.replyPreview || '',
+      isSubagent,
       startTime: session.startTime,
       endTime,
     }
@@ -198,6 +221,9 @@ export function createTracker(ctx) {
   function handleSessionEvent(sessionQuery, session, event) {
     const sid = typeof session === 'object' && session ? (session.id || '') : String(session || '')
     if (!sid || !event || !event.type) return
+    if (isSubagentSession(session)) subagentBySession.set(sid, true)
+    // 子代理提醒默认关闭：未开启时完全不跟踪子代理会话（不占胶囊、不写账本、不弹提醒）
+    if (subagentBySession.get(sid) === true && !activeSessions.has(sid) && !notifySubagentsEnabled()) return
 
     if (event.type === 'step/start') {
       const s = addActiveSession(sid, sessionQuery, { startTime: event.time || Date.now() })
@@ -338,15 +364,6 @@ export function createTracker(ctx) {
         const text = extractText(event.data.content)
         if (text) s.firstPrompt = text
       }
-    } else if (event.type === 'assistant/message' && event.data) {
-      // 默认不落助手正文；仅当用户显式打开“完成卡显示回复首行”时，保留一行摘要供通知卡使用
-      try {
-        if (readConfig(ctx).showReplyPreview === true) {
-          const raw = event.data.content || (event.data.message && event.data.message.content)
-          const txt = extractText(raw)
-          if (txt) s.replyPreview = truncate(txt.split(/\r?\n/)[0].trim(), 120)
-        }
-      } catch { /* 摘要失败不影响计数 */ }
     } else if (event.type === 'request/context' && event.data) {
       if (event.data.provider) s.provider = event.data.provider
       if (event.data.model) s.models.add(event.data.model)
@@ -361,6 +378,8 @@ export function createTracker(ctx) {
   function handleAgentStatus(sessionQuery, agent, status) {
     const sid = agent && agent.id ? String(agent.id) : ''
     if (!sid) return
+    if (agent && isSubagentSession(agent.session)) subagentBySession.set(sid, true)
+    if (subagentBySession.get(sid) === true && !activeSessions.has(sid) && !notifySubagentsEnabled()) return
     if (status === 'running') {
       const record = addActiveSession(sid, sessionQuery)
       if (agent.options) {
@@ -386,7 +405,11 @@ export function createTracker(ctx) {
           if (!Array.isArray(list)) return
           for (const rec of list) {
             const h = rec && rec.header
-            if (h && h.id) workspaceBySession.set(String(h.id), typeof h.cwd === 'string' ? h.cwd : '')
+            if (h && h.id) {
+              const id = String(h.id)
+              workspaceBySession.set(id, typeof h.cwd === 'string' ? h.cwd : '')
+              if (h.origin === 'subagent' || (rec && rec.origin === 'subagent')) subagentBySession.set(id, true)
+            }
           }
         }).catch(() => {})
       } catch { /* 旧版没有 listSessions：项目字段留空 */ }
@@ -427,7 +450,8 @@ export function createTracker(ctx) {
   }))
 
   function enrichRecords() {
-    return ledger.records().map((r) => {
+    const showSubagents = notifySubagentsEnabled()
+    return ledger.records().filter((r) => showSubagents || r.isSubagent !== true).map((r) => {
       const ws = r.workspace || workspaceBySession.get(r.sessionId) || ''
       return ws === r.workspace ? r : Object.assign({}, r, { workspace: ws })
     })
@@ -465,8 +489,12 @@ export function createTracker(ctx) {
     /** 当前快照（活跃任务 + 最近完成），供 /status 路由下发。 */
     snapshot(now) {
       const at = typeof now === 'number' ? now : Date.now()
+      let cfg = null
+      try { cfg = readConfig(ctx) } catch { cfg = null }
+      const showSubagents = !!(cfg && cfg.notifySubagents === true)
       const active = []
       for (const [sid, s] of activeSessions) {
+        if (s.isSubagent === true && !showSubagents) continue
         active.push({
           sessionId: sid,
           title: s.title || truncate(s.firstPrompt, 60) || '',
@@ -480,19 +508,24 @@ export function createTracker(ctx) {
           phase: s.phase,
           phaseAt: s.phaseAt,
           lastActivityAt: s.lastActivityAt,
+          isSubagent: s.isSubagent === true,
           approvals: [...s.approvals.entries()].map(([id, v]) => ({ id, ...v })),
           questions: [...s.questions.entries()].map(([id, v]) => ({ id, ...v })),
         })
       }
       // 最近完成以落盘账本为准（重启后仍在），内存数组只做加速
-      const stored = ledger.records().length > 0 ? ledger.records() : completedSessions
+      const allStored = ledger.records()
+      const stored = (allStored.length > 0 ? allStored : completedSessions)
+        .filter((r) => (showSubagents || r.isSubagent !== true) && !isAutomatedSession(r))
       const recent = stored.slice(0, 20)
-      let cfg = null
-      try { cfg = readConfig(ctx) } catch { cfg = null }
-      const recentSessions = summarizeSessions(stored, at, !(cfg && cfg.hideAutomatedSessions === false)).slice(0, 20)
+      const baseStats = ledger.stats()
+      const unreadState = ledger.unreadState(stored)
+      const stats = Object.assign({}, baseStats, { unread: unreadState.unread, unreadSessionIds: unreadState.unreadSessionIds })
+      const unreadIds = new Set(unreadState.unreadSessionIds)
+      const recentSessions = summarizeSessions(stored, at, true).slice(0, 20).map((s) => Object.assign({}, s, { unread: unreadIds.has(s.sessionId) }))
       // 运行中快照顺手落盘（内部 5s 节流），崩溃后靠它恢复
       ledger.saveOpen(active, at)
-      return { now: at, active, recent, recentSessions, stats: ledger.stats() }
+      return { now: at, active, recent, recentSessions, stats }
     },
     /** 任务结束订阅（返回退订函数）；异常不会打断其他订阅者。 */
     onFinish(fn) {
@@ -542,6 +575,10 @@ export function createTracker(ctx) {
     /** 标记已读（浏览器展开下拉时调用）。 */
     markRead(at) {
       return ledger.markRead(at)
+    },
+    /** 只标记单个会话已读（点开某个任务时调用）。 */
+    markSessionRead(sessionId, at) {
+      return ledger.markSessionRead(sessionId, at)
     },
     /** 账本磁盘路径与统计（设置页/排障用）。 */
     ledgerInfo() {

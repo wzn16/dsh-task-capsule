@@ -24,7 +24,7 @@ node scripts/gen-locale.mjs --check
 
 - [ ] 三条全绿
 - [ ] 没有新增运行时依赖（`dependencies` 保持为空）
-- [ ] 破坏性变更没进 1.x（留给 2.0，见 ROADMAP）
+- [ ] 新功能仍服务「会话提醒」主路径，没有把通知中心/账本分析/外部集成塞回主插件（见 ROADMAP）
 - [ ] README / ROADMAP / FIELDS 里受影响的说法已同步
 
 ## 怎么验的

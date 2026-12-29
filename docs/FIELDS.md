@@ -12,8 +12,8 @@ ${DSH_HOME:-~/.dsh}/dsh-task-capsule/
   ledger.2.jsonl      轮转后的前两代；加载/查询/导出读取代 0 + 1 + 2 并去重
   ledger.jsonl.bak-tokens   一次性清洗 token 字段前的备份
   open.json           运行中任务快照（5 秒节流），崩溃后据此补 interrupted
-  meta.json           已读位与计数
-  ~/.dsh/dsh-task-capsule.notify.json   通知/账本保留/远程访问配置（与账本目录同级，不在目录内）
+  meta.json           已读位（含逐会话 readSessions）与计数
+  ~/.dsh/dsh-task-capsule.notify.json   提醒开关配置（与账本目录同级，不在目录内；旧 webhook/inbox 等字段保留但不读取）
 ```
 
 ## 记录字段
@@ -46,7 +46,8 @@ ${DSH_HOME:-~/.dsh}/dsh-task-capsule/
 | `questionPendingWaitMs` | int | 回合结束或运行收尾时仍挂着的选项等待 | 新记录写入 |
 | `errorCategory` | string | `quota` / `timeout` / `network` / `model` / `other` | 仅 `error` 有值 |
 | `workspace` | string | 会话所属工作区路径（来自 `sessionQuery.listSessions()` 的 `header.cwd`） | 旧记录查询时按会话映射回填，不重写磁盘 |
-| `replyPreview` | string | 助手回复首行（≤120 字） | 仅设置 `showReplyPreview=true` 时写入；默认空 |
+| `replyPreview` | string | 助手回复首行（≤120 字） | 1.x 遗留字段；2.0 起不再采集新内容，旧记录保留可读 |
+| `isSubagent` | bool | 是否为 DSH 子代理会话 | 2.0 新增；`header.origin === 'subagent'` 时写入，默认关闭子代理提醒时不跟踪、不落账 |
 | `recovered` | bool | 崩溃恢复补出来的记录 | 仅恢复时出现 |
 | `createdAt` | epoch ms | 落盘时刻 | — |
 
@@ -75,4 +76,4 @@ POST /dsh-task-capsule/ledger/query   {since, until, limit, offset, query?, only
 POST /dsh-task-capsule/ledger/export  {since, until, query?, onlyFail?, model?, workspace?}               → {count, records, summary}
 ```
 
-只接受本机回环 + 同源请求；只读，无副作用。第三方插件可依赖这两个接口与上面的字段字典。
+只接受本机回环 + 同源请求；只读，无副作用。2.0 已移除远程访问，任何额外参数都不放行非回环 Host。第三方插件可依赖这两个接口与上面的字段字典。

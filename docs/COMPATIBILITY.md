@@ -4,12 +4,12 @@
 
 | DSH 版本 | 结果 | 怎么验的 |
 | --- | --- | --- |
-| 0.4.0-rc.1 | 可用（1.5.2 适配 `uiSession:sessionStatus` 冒号服务键） | `check-host-symbols`：读取 app.asar 10420 文件，7 符号全命中；smoke / unit 33 条 / gen-locale 全绿；运行中账本持续写入、最新记录带 `workspace` 与 `runTurns`，open.json 活跃会话正常 |
-| 0.3.0-rc.4 | 可用（1.4.0 消费 `uiSession.sessionStatus` 可选共享未读，旧宿主回落） | `node scripts/check-host-symbols.mjs`：自动识别新解包布局（`Resources/app/dsh/node_modules/@deepseek-ai`），7 个符号全命中；smoke / unit 21 条 / gen-locale 全绿；本机热账本持续写入、`open.json` 有活动会话 |
-| 0.2.2-rc.2 | 可用 | `node scripts/check-host-symbols.mjs`：宿主里 7 个平台符号全命中；桌面 profile 实际加载，账本路由探活返回 `ok:true`；`smoke.mjs`、`unit.test.mjs` 15/15、`gen-locale --check` 全绿 |
+| 0.4.0-rc.1 | 可用（2.0.0 精简版，保留 `uiSession:sessionStatus` 冒号服务键兼容） | `check-host-symbols`：读取 app.asar 7 符号全命中；smoke / unit 27 条 / gen-locale 全绿；运行中账本持续写入、最新记录带 `workspace` 与 `runTurns`，open.json 活跃会话正常 |
+| 0.3.0-rc.4 | 可用（1.4.0 起消费 `uiSession.sessionStatus` 可选共享未读，旧宿主回落） | 历史实测；2.0.0 未在该版本重新回归 |
+| 0.2.2-rc.2 | 可用 | 1.x 历史实测；2.0.0 未重新回归 |
 | 0.2.x 早于 rc.2 | 未单独回归 | 未跑，不承诺 |
 | 0.1.x | 未验证 | 旧 `locale` 服务缺失时按设计回落中文，但未实际回归 |
-| 未来版本 | 跟随 | 破坏性变更见 [ROADMAP](../ROADMAP.md) 2.0 |
+| 未来版本 | 跟随 | 破坏性变更见 [ROADMAP](../ROADMAP.md) |
 
 ## 升级宿主后自查
 
@@ -17,8 +17,8 @@
 
 ```sh
 node scripts/check-host-symbols.mjs          # 0) 先扫宿主：7 个服务/事件/插槽符号还在不在（缺失即退出 1）
-node scripts/smoke.mjs                       # 模块装配 + 插槽符号是否还对得上
-node --test test/unit.test.mjs            # 纯函数与降级路径
+node scripts/smoke.mjs                       # 模块装配 + 插槽符号一致 + 2.0 精简守卫
+node --test test/unit.test.mjs               # 纯函数、配置迁移、子代理识别与账本测试
 node scripts/gen-locale.mjs --check          # 词条是否与 client.js 同步
 DSH_WEB_BASE=http://127.0.0.1:<port> bash test/security-regression.sh   # 路由信任门
 ```
